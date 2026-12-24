@@ -80,6 +80,8 @@ pakemin validate --adapters
 
 A passing validation confirms required starter files are present and your internal Markdown links resolve.
 
+At this point you will also see a warning that `.ai/context/project.md` still contains only the starter template. It does not fail validation, and step 5 resolves it.
+
 ### What a validation error looks like
 
 If you run `pakemin validate --adapters` before generating adapters, you will see an error for the required default adapter:
