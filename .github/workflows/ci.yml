@@ -44,6 +44,9 @@ jobs:
       - name: Validate reference repository
         run: node ./bin/pakemin.js validate examples/saas-reference-repository --adapters
 
+      - name: Smoke test packed tarball
+        run: scripts/smoke-tarball.sh
+
   required-check:
     name: Test and validate
     runs-on: ubuntu-latest
