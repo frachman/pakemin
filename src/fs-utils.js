@@ -84,12 +84,12 @@ function findEscape(root, realRoot, file) {
     try {
       real = fs.realpathSync(current);
     } catch {
-      return `${walked} is a dangling or unresolvable symlink (needed for ${file})`;
+      return `${walked} is a dangling or unresolvable symlink`;
     }
 
     const rel = path.relative(realRoot, real);
     if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
-      return `${walked} is a symlink to ${real}, outside ${realRoot} (needed for ${file})`;
+      return `${walked} is a symlink to ${real}, outside ${realRoot}`;
     }
   }
 

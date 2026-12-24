@@ -156,3 +156,14 @@ test("symlinks that stay inside the root keep working", async () => {
   assert.equal(exitCode, 0);
   assert.equal(fs.existsSync(path.join(root, "real-ai/README.md")), true);
 });
+
+test("each offending symlink is reported once", async () => {
+  const { root, outside } = sandbox();
+  fs.symlinkSync(outside, path.join(root, ".ai"));
+
+  const { exitCode, io } = await run(["init", root], root);
+
+  assert.notEqual(exitCode, 0);
+  assert.equal(io.stderr.text.match(/\.ai is a symlink/g).length, 1);
+  assert.equal(io.stderr.text.trim().split("\n").length, 2);
+});
