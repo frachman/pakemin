@@ -5,6 +5,17 @@ All notable changes to Pakemin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - Unreleased
+
+### Fixed
+
+- `pakemin init` and `pakemin adapters generate` no longer write through symlinks that leave the target root (including a symlinked `.ai`, symlinked subdirectories such as `.ai/context`, `.cursor`, or `.github`, symlinked destination files, and dangling symlinks), with or without `--force`. The check runs before any write, so a rejected run creates nothing, and `--dry-run` reports the same error. The command exits non-zero and names the offending path. A target root that is itself reached through a symlink, and symlinks that resolve inside the root, keep working.
+
+### Changed
+
+- Documentation no longer describes the CLI as dependency-free; it has one runtime dependency, `yaml`.
+- CI now smoke tests the packed npm tarball (install, `--help`, `init`, `adapters generate`, `validate --adapters`, `check`, and symlink containment).
+
 ## [0.2.0] - 2026-09-22
 
 ### Added
