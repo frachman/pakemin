@@ -7,6 +7,8 @@ import { exists, listMarkdownFiles, relative } from "./fs-utils.js";
 import { isExternalLink, markdownLinks } from "./markdown.js";
 import { STARTER_DOCUMENTS } from "./starter-documents.js";
 
+const PROJECT_CONTEXT_FILE = ".ai/context/project.md";
+
 export function validateProject(root, options = {}) {
   const requireCore = options.requireCore !== false;
   const requireAdapters = options.requireAdapters === true;
@@ -37,6 +39,12 @@ export function validateProject(root, options = {}) {
       }
 
       requireHeadings(root, starterFile, ["# "], errors);
+
+      if (entry.file === PROJECT_CONTEXT_FILE && isUneditedStarter(starterFile, entry.content)) {
+        warnings.push(
+          `${entry.file} still contains only the starter template; describe your project in it so agents have real context`
+        );
+      }
     }
 
     if (exists(coreReadme)) {
@@ -86,6 +94,20 @@ export function validateProject(root, options = {}) {
   validateAdrFilenames(root, errors);
 
   return { errors, warnings };
+}
+
+function isUneditedStarter(file, template) {
+  return starterBody(fs.readFileSync(file, "utf8")) === starterBody(template);
+}
+
+// Metadata values, blank lines, and line endings do not add project context.
+function starterBody(text) {
+  return text
+    .replace(/^\uFEFF/, "")
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line && !/^(?:Status|Owner|Updated):/.test(line))
+    .join("\n");
 }
 
 function requireHeadings(root, file, headings, errors) {
