@@ -14,7 +14,7 @@ When each file contains full instructions, the project gradually accumulates con
 
 ## Current Status
 
-Current stable: `v0.2.1`.
+Current stable: `v0.2.2`.
 
 The stable release includes a small CLI with a single runtime dependency (`yaml`), v1-oriented `.ai` scaffolding, thin adapter generation, validation, language presets, governance verification through `pakemin check`, and a reference repository. Task-aware verification remains deferred until a task-envelope contract exists.
 

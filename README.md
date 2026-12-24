@@ -196,7 +196,7 @@ Pakemin is not an LLM wrapper, chat application, prompt marketplace, hosted memo
 
 ## Current Status
 
-Current stable: `v0.2.1`.
+Current stable: `v0.2.2`.
 
 The stable release includes project-owned `.ai` scaffolding, thin adapter generation, structural and Markdown-link validation, language presets, and repository governance verification through `pakemin check`. Task-aware verification remains deferred until a task-envelope contract exists. Plugin architecture, shared framework distribution, hosted services, and release automation remain outside the current scope.
 
