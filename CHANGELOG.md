@@ -5,6 +5,13 @@ All notable changes to Pakemin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.2] - Unreleased
+
+### Changed
+
+- Rewrote the README around a two-step Quick Start (project context, then Git change checks) and stated the limits of `pakemin check`: it reads `.ai/pakemin.yaml`, not `.ai/rules/*.md`, and does not include untracked files.
+- Added a guide for running `pakemin check` in GitHub Actions.
+
 ## [0.2.1] - 2026-12-24
 
 ### Fixed

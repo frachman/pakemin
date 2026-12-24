@@ -13,146 +13,45 @@
   </p>
 </div>
 
-Give AI the right context. Define clear authority. Verify every change.
+Keep project context in one place. Point your coding agents to it. Check Git changes against path-based rules.
 
-The name comes from the Javanese idea of `pakem`: a trusted rule, pattern, or reference point. Pakemin is an open-source AI Engineering Governance Framework for making AI-facing project knowledge explicit and dependable without tying it to one vendor.
+Pakemin is an open-source, vendor-agnostic framework for keeping project knowledge readable, version-controlled, and available to coding agents. Its name comes from the Javanese idea of `pakem`: a trusted rule, pattern, or reference point.
 
-## Why Pakemin Exists
+## Why Pakemin
 
-AI coding agents are becoming part of everyday software work, but each tool tends to bring its own instruction format. A project can quickly end up maintaining `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, Cursor rules, GitHub Copilot instructions, and other vendor-specific files that all try to describe the same codebase.
+AI coding tools load project instructions from different places, such as `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, Cursor rules, and GitHub Copilot instructions. When each file becomes a separate source of truth, guidance gets duplicated and drifts. Pakemin keeps the shared project context in a project-owned `.ai/` directory and generates thin adapter files that point supported agents to it.
 
-That duplication creates drift. One file says how tests should run, another has outdated architecture notes, and a third contains rules that nobody remembers to update. The project slowly loses a single source of truth for the knowledge agents need.
-
-Pakemin solves this with three connected pillars: Right Context in a project-owned `.ai/` core, Clear Authority through scoped and restrictive rules, and Verifiable Changes through deterministic evidence. Vendor adapters stay thin: they point agents to the portable core instead of becoming separate instruction systems.
-
-This also means switching agents does not mean starting from zero. Project knowledge lives in `.ai/` instead of any vendor's files or chat history, so a new tool follows its thin adapter to the same portable core. `.ai/memory/` records active work with owner and status, so a different agent — or a teammate — can pick up where the last one left off. Continuity comes from version-controlled project state, not from a particular agent account or captured sessions.
-
-The goal is not to wrap LLMs or choose a winning agent. The goal is to make project knowledge portable, reviewable, and stable as teams move between AI coding tools.
-
-## Purpose
-
-AI coding tools use different project instruction formats, including `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, Cursor rules, GitHub Copilot instructions, and other tool-specific files. When each format becomes its own source of truth, project knowledge is duplicated and eventually diverges.
-
-Pakemin treats project knowledge as project-owned. The portable core describes context, memory, rules, workflows, skills, templates, and overrides in a vendor-independent form. Thin vendor adapters can then point agents toward that shared source or translate it for tools with narrower loading behavior.
+Teams maintain the context, rules, workflows, and memory in version-controlled files. Keep `.ai/memory/active.md` current with the owner and status of ongoing work so teammates and other agents can pick it up. Pakemin provides scaffolding and local checks; the team remains responsible for the content and for reviewing changes to it.
 
 ## Quick Start
 
-Install from npm:
+Install the CLI (requires Node.js 18 or newer):
 
 ```text
 npm install -g pakemin
 pakemin --help
 ```
 
-Run Pakemin from a checkout:
+### 1. Initialize context and validate the project
+
+From your project root:
 
 ```text
-git clone git@github.com:frachman/pakemin.git
-cd pakemin
-node ./bin/pakemin.js --help
-node . --help
+pakemin init
 ```
 
-Use it in another project:
+Edit `.ai/context/project.md` to describe the project and its purpose. Then generate the default adapter and validate the portable-core structure, Markdown links, and adapters:
 
 ```text
-cd /path/to/your-project
-pakemin init
 pakemin adapters generate
 pakemin validate --adapters
 ```
 
-Run `pakemin adapters generate` after `pakemin init` so AI coding tools can discover the shared `.ai/README.md` portable core through their own instruction files.
+`validate` checks local structure and links. It does not check governance rules or establish that the project context is complete. For a guided walkthrough, see the [First-Time User Tutorial](docs/getting-started/tutorial.md).
 
-For local development, you can link the command:
+### 2. Add governance rules and check Git changes
 
-```text
-cd /path/to/pakemin
-npm link
-cd /path/to/your-project
-pakemin init
-pakemin adapters generate
-pakemin validate --adapters
-```
-
-## What It Creates
-
-`pakemin init` creates a project-owned portable core:
-
-```text
-.ai
-├── README.md
-├── context/
-│   ├── project.md
-│   ├── architecture.md
-│   ├── stack.md
-│   └── roles.md
-├── memory/
-│   ├── active.md
-│   └── known-issues.md
-├── rules/
-│   ├── engineering.md
-│   └── ai-agents.md
-├── workflows/
-│   ├── feature.md
-│   ├── bugfix.md
-│   └── review.md
-├── skills/
-├── templates/
-│   ├── requirement.md
-│   ├── adr.md
-│   ├── milestone.md
-│   └── task.md
-└── overrides/
-```
-
-`pakemin adapters generate` creates the default thin adapter:
-
-- `AGENTS.md`
-
-Optional compatibility adapters can be generated explicitly:
-
-- `CLAUDE.md`
-- `GEMINI.md`
-- `.cursor/rules/pakemin.md`
-- `.github/copilot-instructions.md`
-
-## Language Presets
-
-Default `init` is language-neutral. If Pakemin detects common project files, it reports the detected stack and suggests an explicit preset.
-
-```text
-pakemin init --preset=go
-pakemin init --preset=java
-pakemin init --preset=node
-pakemin init --preset=python
-pakemin init --preset=rust
-pakemin init --preset=dotnet
-pakemin init --preset=ruby
-pakemin init --preset=auto
-pakemin init --preset=auto,rust
-```
-
-Use `--preset=auto,<id>` to combine detected stacks with explicit presets.
-
-Presets write small starter documents into `.ai/context` and `.ai/rules`. They do not install dependencies, modify source code, or run build tools.
-
-## CLI Commands
-
-```text
-pakemin init [path] [--force] [--dry-run] [--preset=go]
-pakemin validate [path] [--links-only] [--adapters]
-pakemin check [path] [--baseline=<rev>] [--target=<rev>] [--working-tree]
-pakemin adapters list [path]
-pakemin adapters generate [path] [--force] [--dry-run] [--only=agents,claude]
-pakemin doctor [path]
-```
-
-`pakemin check` verifies a Git change set against repository governance and prints a deterministic report. It requires an explicit baseline and an explicit target or working-tree mode, and it does not claim task-authority compliance.
-
-## Verify Changes
-
-v0.2.0 adds repository-level verification. Define governance in a project-owned `.ai/pakemin.yaml`:
+`pakemin init` does not create `.ai/pakemin.yaml`. Create it yourself when you are ready to define repository-level path rules. This minimal example requires a test path to change whenever a source path changes:
 
 ```yaml
 formatVersion: "0"
@@ -171,42 +70,123 @@ rules:
         include: ["test/**"]
 ```
 
-Then verify a Git change set against it:
+`check` compares Git changes, so the project must be a Git repository with at least one commit. Commit the Pakemin files first so they are part of the baseline:
 
 ```text
-pakemin check --baseline=<revision> --target=<revision>
+git add .ai AGENTS.md
+git commit -m "Add Pakemin context and rules"
 ```
 
-`check` exits `0` for `pass`, `1` for `fail`, and `2` for `requires-review`, and prints a deterministic JSON report on stdout. Configuration and runtime failures exit `3` and `4` with a diagnostic envelope on stderr. The command requires an explicit baseline and exactly one explicit target form, never infers a comparison, and keeps `verificationMode: "repository"`. See the [CLI reference](docs/reference/cli.md) and [Governance Schema v0](docs/reference/governance-schema-v0.md).
+Now change a file under `src/` without changing anything under `test/`, then stage it and run the check:
 
-## Goals
+```text
+git add src
+pakemin check --baseline=HEAD --working-tree
+```
 
-- Keep project knowledge independent from any one AI vendor.
-- Store project context, decisions, rules, and workflows in version-controlled files.
-- Preserve work continuity across agents, sessions, and teammates through project-owned memory.
-- Support gradual adoption in existing repositories.
-- Keep the system readable and editable by humans.
-- Provide a foundation for future CLI tooling and adapters.
+The report shows `"outcome": "fail"` and the command exits `1`. Change a file under `test/` as well, run `git add test`, and repeat the check: the outcome is `pass` and the exit code is `0`.
 
-## Non-Goals
+`check` reads `.ai/pakemin.yaml` (and any declared governance includes), not `.ai/rules/*.md`. Without a manifest, it reports a missing-manifest configuration error and exits `3`. Untracked files are not included, so stage new files with `git add` before checking the working tree. The check evaluates repository path rules and does not enforce task authority or prove that a change is correct.
 
-Pakemin is not an LLM wrapper, chat application, prompt marketplace, hosted memory database, MCP replacement, plugin marketplace, or autonomous development platform.
+Review changes to `.ai/` rules and governance carefully. A change can loosen a rule in the same change set it is meant to govern, so the check cannot replace human review of governance changes. See the [CLI reference](docs/reference/cli.md) and [Governance Schema v0](docs/reference/governance-schema-v0.md) for details.
 
-Those areas may be explored later, but they are outside the current documentation milestone.
+### 3. Run the check in CI
 
-## Support
+This GitHub Actions workflow runs `pakemin check` on every pull request:
 
-If Pakemin helps your project, give it a star, share it, or open an issue or PR.
+```yaml
+# .github/workflows/pakemin.yml
+name: Pakemin
 
-Bug reports, adapter improvements, documentation fixes, and language preset feedback are especially welcome during the public preview stage.
+on:
+  pull_request:
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up a local checkout and open a pull request.
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Pakemin check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Install Pakemin
+        run: npm install --global --ignore-scripts pakemin@0.2.2
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check pull request against governance
+        run: pakemin check --baseline=HEAD^1 --target=HEAD
+```
+
+A pull request can loosen `.ai/pakemin.yaml` or edit this workflow and still pass, so require human review for both. By default, exit `2` (`requires-review`) fails the job. See [Run Pakemin in CI](docs/getting-started/ci.md) for exit codes, code owner setup, and an option to report exit `2` as a warning.
+
+## What Pakemin Creates
+
+`pakemin init` creates a portable core with starter documents for project context, memory, rules, workflows, skills, templates, and overrides:
+
+```text
+.ai/
+├── README.md
+├── context/
+├── memory/
+├── rules/
+├── workflows/
+├── skills/
+├── templates/
+└── overrides/
+```
+
+`pakemin adapters generate` creates `AGENTS.md` by default. Optional compatibility adapters for Claude, Gemini, Cursor, and GitHub Copilot use the IDs `claude`, `gemini`, `cursor`, and `copilot`:
+
+```text
+pakemin adapters generate --only=agents,claude
+```
+
+## Language Presets
+
+`init` is language-neutral by default. When it detects common project files, it reports the detected stack and suggests an explicit preset. Presets add starter content to `.ai/context` and `.ai/rules`; they do not install dependencies, modify source code, or run build tools.
+
+```text
+pakemin init --preset=node
+pakemin init --preset=auto
+pakemin init --preset=auto,rust
+```
+
+Available presets are `go`, `java`, `node`, `python`, `rust`, `dotnet`, and `ruby`. Use `auto,<id>` to combine detected stacks with an explicit preset. See [preset reference](docs/reference/presets.md).
+
+## CLI Commands
+
+```text
+pakemin init [path] [--force] [--dry-run] [--preset=<id>]
+pakemin validate [path] [--links-only] [--adapters]
+pakemin check [path] --baseline=<revision> (--target=<revision> | --working-tree)
+pakemin adapters list [path]
+pakemin adapters generate [path] [--force] [--dry-run] [--only=agents,claude]
+pakemin doctor [path]
+```
+
+`check` exits `0` for `pass`, `1` for `fail`, and `2` for `requires-review`. Configuration errors (including missing or invalid governance configuration) exit `3`; runtime errors exit `4`. It prints a JSON report on stdout for governance outcomes and a JSON diagnostic on stderr for errors. See the [CLI reference](docs/reference/cli.md).
+
+## What Pakemin Is and Is Not
+
+Pakemin keeps project knowledge independent of a particular AI vendor, readable and editable by humans, and version-controlled with the project. It supports gradual adoption in existing repositories through a portable `.ai/` core and thin adapters.
+
+Pakemin is not an LLM wrapper, chat application, prompt marketplace, hosted memory database, MCP replacement, plugin marketplace, or autonomous development platform. Its current `check` command verifies repository-level Git changes against declarative path-based governance; it does not make task-aware authority judgments.
 
 ## Repository Guide
 
 - [Documentation overview](docs/README.md)
 - [Getting started](docs/getting-started/README.md)
 - [First-Time User Tutorial](docs/getting-started/tutorial.md)
+- [Run Pakemin in CI](docs/getting-started/ci.md)
 - [Architecture](docs/architecture/README.md)
 - [Reference](docs/reference/README.md)
 - [CLI reference](docs/reference/cli.md)
@@ -218,16 +198,8 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for how to set up a local checkout and op
 
 Current stable: `v0.2.1`.
 
-The stable release includes a small CLI with a single runtime dependency (`yaml`), project-owned `.ai` scaffolding, thin adapter support, validation, language presets, governance verification through `pakemin check`, and a reference repository. Task-aware verification remains deferred until a task-envelope contract exists.
+The stable release includes project-owned `.ai` scaffolding, thin adapter generation, structural and Markdown-link validation, language presets, and repository governance verification through `pakemin check`. Task-aware verification remains deferred until a task-envelope contract exists. Plugin architecture, shared framework distribution, hosted services, and release automation remain outside the current scope.
 
-Schemas, plugin architecture, shared framework distribution, hosted services, and release automation are intentionally deferred.
+## Support
 
-## Verification
-
-Run the core checks from a checkout:
-
-```text
-npm test
-npm run validate
-node ./bin/pakemin.js validate examples/saas-reference-repository --adapters
-```
+If Pakemin helps your project, give it a star, share it, or open an issue or pull request. Bug reports, adapter improvements, documentation fixes, and language preset feedback are welcome during the public preview stage. See [CONTRIBUTING.md](CONTRIBUTING.md) to set up a local checkout and contribute.
