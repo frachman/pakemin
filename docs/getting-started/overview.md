@@ -18,7 +18,9 @@ Current stable: `v0.2.1`.
 
 The stable release includes a small CLI with a single runtime dependency (`yaml`), v1-oriented `.ai` scaffolding, thin adapter generation, validation, language presets, governance verification through `pakemin check`, and a reference repository. Task-aware verification remains deferred until a task-envelope contract exists.
 
-Pakemin does not include schemas, plugin architecture, hosted services, automated extraction, or agent orchestration.
+`pakemin check` evaluates path-based rules in `.ai/pakemin.yaml`; it does not read the Markdown rules in `.ai/rules/` or enforce task authority.
+
+Pakemin does not include plugin architecture, hosted services, automated extraction, or agent orchestration.
 
 ## Basic Model
 
