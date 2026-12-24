@@ -2,7 +2,7 @@
 
 This directory contains the vendor-agnostic documentation for Pakemin, an AI Engineering Governance Framework for coding agents.
 
-Current stable: `v0.2.0`.
+Current stable: `v0.2.1`.
 
 ## Categories
 

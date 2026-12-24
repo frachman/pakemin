@@ -58,6 +58,8 @@ Markdown-only enforcement was rejected as the sole representation because natura
 
 JSON was considered for strict parsing and dependency-free compatibility. YAML is proposed as the single v0 canonical format because it is more practical to author and review for repository governance; Pakemin will not support both formats in v0.
 
+> Note (v0.2.1): choosing YAML means the CLI is no longer dependency-free; it has one runtime dependency, `yaml`.
+
 Distributed `.ai/` directories for each monorepo package were rejected because they duplicate infrastructure and complicate discovery. Centralized scopes remain the source of truth.
 
 General-purpose policy expressions, executable user-defined evaluators, shell commands, remote evaluators, plugin hooks, LLM judgments, organization rule packages, and deep architecture or dependency analysis were rejected for v0 because they reduce predictability, security, or implementation focus.

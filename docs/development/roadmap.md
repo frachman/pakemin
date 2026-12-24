@@ -89,7 +89,7 @@ Scope this milestone narrowly. It improves maintainability before npm publicatio
 
 - CLI implementation split into smaller modules.
 - Command behavior remains unchanged.
-- CLI remains dependency-free.
+- CLI remains dependency-free at this milestone. Later milestones added one runtime dependency, `yaml`, for governance manifests.
 - Existing tests remain the behavior safety net.
 
 Do not add new CLI commands, presets, adapter support, plugin architecture, or release automation in this milestone.
@@ -293,7 +293,7 @@ Status: Completed for v0.1.2
 
 ## Milestone 8: v0.2.0 Governance Foundation
 
-Status: In Progress for v0.2.0 (unreleased)
+Status: Completed for v0.2.0
 
 - Governance positioning, layered authority, primary adapter profile, and versioning boundaries are accepted in [ADRs 0008–0011](../adr/README.md).
 - Governance source boundaries and the declarative governance schema are accepted in [ADRs 0012–0013](../adr/README.md).
