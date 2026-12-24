@@ -14,9 +14,9 @@ When each file contains full instructions, the project gradually accumulates con
 
 ## Current Status
 
-Current stable: `v0.2.0`.
+Current stable: `v0.2.1`.
 
-The stable release includes a dependency-free CLI, v1-oriented `.ai` scaffolding, thin adapter generation, validation, language presets, governance verification through `pakemin check`, and a reference repository. Task-aware verification remains deferred until a task-envelope contract exists.
+The stable release includes a small CLI with a single runtime dependency (`yaml`), v1-oriented `.ai` scaffolding, thin adapter generation, validation, language presets, governance verification through `pakemin check`, and a reference repository. Task-aware verification remains deferred until a task-envelope contract exists.
 
 Pakemin does not include schemas, plugin architecture, hosted services, automated extraction, or agent orchestration.
 

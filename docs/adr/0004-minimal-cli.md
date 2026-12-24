@@ -14,6 +14,8 @@ The roadmap defines a minimal CLI milestone with provisional commands for initia
 
 Pakemin will include a minimal dependency-free Node.js CLI using the `pakemin` command namespace.
 
+> Note (v0.2.1): the CLI was dependency-free when this decision was made. It has since gained one runtime dependency, `yaml`, to read the governance manifest introduced by [ADR-0013](0013-declarative-governance-schema.md). The decision to keep the CLI minimal and locally runnable is unchanged.
+
 The initial commands are:
 
 ```text

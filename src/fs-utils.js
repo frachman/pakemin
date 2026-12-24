@@ -6,6 +6,8 @@ export function writeFiles(root, files, options) {
   const skipped = [];
   const blocked = [];
 
+  assertContained(root, files);
+
   for (const entry of files) {
     const target = path.join(root, entry.file);
     if (exists(target) && !options.force) {
@@ -34,6 +36,64 @@ export function writeFiles(root, files, options) {
   }
 
   return { written, skipped, blocked };
+}
+
+// Refuse to write through any symlink that leaves the target root (or cannot be
+// resolved). Runs before any write so a rejected run leaves no partial output.
+// Symlinks that resolve to a location inside the root remain allowed.
+function assertContained(root, files) {
+  let realRoot;
+  try {
+    realRoot = fs.realpathSync(root);
+  } catch {
+    return; // root does not exist yet (dry-run): nothing below it can be a symlink
+  }
+
+  const problems = [];
+  for (const entry of files) {
+    const problem = findEscape(root, realRoot, entry.file);
+    if (problem && !problems.includes(problem)) {
+      problems.push(problem);
+    }
+  }
+
+  if (problems.length > 0) {
+    throw new Error(`refusing to write outside the target root:\n  ${problems.join("\n  ")}`);
+  }
+}
+
+function findEscape(root, realRoot, file) {
+  let current = root;
+  let walked = "";
+  for (const segment of file.split("/")) {
+    current = path.join(current, segment);
+    walked = walked ? `${walked}/${segment}` : segment;
+
+    let stat;
+    try {
+      stat = fs.lstatSync(current);
+    } catch {
+      return null; // this segment and everything below it does not exist yet
+    }
+
+    if (!stat.isSymbolicLink()) {
+      continue;
+    }
+
+    let real;
+    try {
+      real = fs.realpathSync(current);
+    } catch {
+      return `${walked} is a dangling or unresolvable symlink`;
+    }
+
+    const rel = path.relative(realRoot, real);
+    if (rel === ".." || rel.startsWith(`..${path.sep}`) || path.isAbsolute(rel)) {
+      return `${walked} is a symlink to ${real}, outside ${realRoot}`;
+    }
+  }
+
+  return null;
 }
 
 export function ensureDirectory(dir) {
