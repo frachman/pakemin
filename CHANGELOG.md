@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.2.2] - Unreleased
 
+### Added
+
+- `pakemin validate` warns when `.ai/context/project.md` still contains only the starter template from `pakemin init`. The exit code is unchanged, and `--links-only` does not run this check.
+
 ### Changed
 
 - Rewrote the README around a two-step Quick Start (project context, then Git change checks) and stated the limits of `pakemin check`: it reads `.ai/pakemin.yaml`, not `.ai/rules/*.md`, and does not include untracked files.
