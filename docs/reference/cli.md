@@ -55,13 +55,15 @@ pakemin validate [path] [--links-only] [--adapters]
 
 Checks for `.ai/README.md`, required category navigation files, required starter documents, core headings, broken relative Markdown links, and Pakemin ADR filename conventions.
 
+Prints a warning when `.ai/context/project.md` still contains only the starter template that `pakemin init` creates, with or without a preset. Filling in only `Status:`, `Owner:`, or `Updated:` does not clear the warning; changing the body does. The warning does not affect the exit code, and Pakemin does not judge the quality or completeness of the content. Other starter documents are not checked for this.
+
 When a target project contains `docs/adr`, ADR files must use the public Pakemin filename convention:
 
 ```text
 0001-kebab-case.md
 ```
 
-Use `--links-only` when validating documentation that is not itself a Pakemin-compatible project.
+Use `--links-only` when validating documentation that is not itself a Pakemin-compatible project. It skips the portable-core checks, including the starter template warning.
 
 Use `--adapters` to require the primary default adapter and verify that it points to `.ai/README.md`. Existing optional compatibility adapters are also checked when present.
 
