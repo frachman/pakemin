@@ -6,6 +6,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { displayPath, listUntracked } from "../src/verification/notices.js";
+
 const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bin/pakemin.js");
 const SCOPES = 'formatVersion: "0"\nscopes:\n  - id: repository\n    paths: ["**"]\n';
 const requires = (when) => `${SCOPES}rules:\n  - id: repository.source-change-requires-tests\n    type: changed-path-requires-changed-path\n    scope: repository\n    when:\n      changedPaths:\n        include: ["${when}"]\n    require:\n      changedPaths:\n        include: ["test/**"]\n`;
@@ -23,6 +25,7 @@ test("a change cannot loosen the rule it breaks", () => {
     const report = check(root, 1, "--baseline=HEAD^", "--target=HEAD");
     assert.equal(report.outcome, "fail", name);
     assert.equal(report.evaluations[0].reasonCode, "required-changed-path-missing", name);
+    assert.deepEqual(report.notices, [governanceChanged(".ai/pakemin.yaml")], name);
   }
 });
 
@@ -273,8 +276,113 @@ test("the v0.2.3 CI recipe still works", () => {
   }
 });
 
+const governanceChanged = (...paths) => ({ code: "governance-changed", paths });
+const untrackedIgnored = (...paths) => ({ code: "untracked-files-ignored", paths });
+
+test("governance-changed lists changed governance files without changing the outcome", () => {
+  const manifest = `${SCOPES}includes: [governance/rules.yaml]\n`;
+  const files = { ".ai/pakemin.yaml": manifest, ".ai/governance/rules.yaml": "rules: []\n", ".ai/memory/active.md": "one\n" };
+  const cases = {
+    "nothing about governance": [{ ".ai/memory/active.md": "two\n" }, []],
+    "a comment in the manifest": [{ ".ai/pakemin.yaml": `# note\n${manifest}` }, [governanceChanged(".ai/pakemin.yaml")]],
+    "an include": [{ ".ai/governance/rules.yaml": `rules:\n${forbids("repository.locked", "locked/**")}` }, [governanceChanged(".ai/governance/rules.yaml")]],
+    "an include that is no longer used": [{ ".ai/pakemin.yaml": SCOPES, ".ai/governance/rules.yaml": "# retired\n" }, [governanceChanged(".ai/governance/rules.yaml", ".ai/pakemin.yaml")]],
+    "a new include": [{ ".ai/pakemin.yaml": `${SCOPES}includes: [governance/rules.yaml, governance/more.yaml]\n`, ".ai/governance/more.yaml": "exceptions: []\n" }, [governanceChanged(".ai/governance/more.yaml", ".ai/pakemin.yaml")]]
+  };
+  for (const [name, [change, expected]] of Object.entries(cases)) {
+    const root = repository(files);
+    write(root, change);
+    git(root, "add", "-A");
+    assert.deepEqual(check(root, 0, "--baseline=HEAD", "--working-tree").notices, expected, `${name}, uncommitted`);
+    commit(root);
+    assert.deepEqual(check(root, 0, "--baseline=HEAD^", "--target=HEAD").notices, expected, `${name}, committed`);
+  }
+});
+
+test("governance-changed includes both sides of a renamed include", () => {
+  const rules = `# ${"long enough to be detected as a rename ".repeat(10)}\nrules: []\n`;
+  const root = repository({ ".ai/pakemin.yaml": `${SCOPES}includes: [old.yaml]\n`, ".ai/old.yaml": rules });
+  git(root, "mv", ".ai/old.yaml", ".ai/new.yaml");
+  write(root, { ".ai/pakemin.yaml": `${SCOPES}includes: [new.yaml]\n` });
+  commit(root);
+  const report = check(root, 0, "--baseline=HEAD^", "--target=HEAD");
+  assert.equal(report.changes.some((change) => change.kind === "renamed"), true);
+  assert.deepEqual(report.notices, [governanceChanged(".ai/new.yaml", ".ai/old.yaml", ".ai/pakemin.yaml")]);
+});
+
+test("governance-changed follows a symlinked manifest", () => {
+  const root = repository({ ".ai/governance/a.yaml": SCOPES, ".ai/governance/b.yaml": SCOPES });
+  fs.symlinkSync("governance/a.yaml", path.join(root, ".ai/pakemin.yaml"));
+  commit(root);
+  write(root, { ".ai/governance/a.yaml": `# note\n${SCOPES}` });
+  commit(root);
+  assert.deepEqual(check(root, 0, "--baseline=HEAD^", "--target=HEAD").notices, [governanceChanged(".ai/governance/a.yaml")]);
+  fs.rmSync(path.join(root, ".ai/pakemin.yaml"));
+  fs.symlinkSync("governance/b.yaml", path.join(root, ".ai/pakemin.yaml"));
+  commit(root);
+  assert.deepEqual(check(root, 0, "--baseline=HEAD^", "--target=HEAD").notices, [governanceChanged(".ai/pakemin.yaml")]);
+});
+
+test("a symlinked .ai directory works and reports its real files", () => {
+  const root = repository({ "config/ai/pakemin.yaml": `${SCOPES}rules:\n${forbids("repository.locked", "locked/**")}`, "locked/a.txt": "one\n" });
+  fs.symlinkSync("config/ai", path.join(root, ".ai"));
+  commit(root);
+  write(root, { "config/ai/pakemin.yaml": SCOPES, "locked/a.txt": "two\n" });
+  const report = check(root, 1, "--baseline=HEAD", "--working-tree");
+  assert.equal(report.evaluations[0].source.document, "config/ai/pakemin.yaml");
+  assert.deepEqual(report.notices, [governanceChanged("config/ai/pakemin.yaml")]);
+});
+
+test("line-ending conversion in the checkout is not a governance change", () => {
+  const root = repository({ ".ai/pakemin.yaml": SCOPES });
+  git(root, "config", "core.autocrlf", "true");
+  fs.rmSync(path.join(root, ".ai/pakemin.yaml"));
+  git(root, "checkout", "-q", "--", ".ai/pakemin.yaml");
+  assert.match(fs.readFileSync(path.join(root, ".ai/pakemin.yaml"), "utf8"), /\r\n/);
+  assert.deepEqual(check(root, 0, "--baseline=HEAD", "--working-tree").notices, []);
+});
+
+test("notice paths are relative to the Git root", () => {
+  const root = repository({ "app/.ai/pakemin.yaml": SCOPES });
+  write(root, { "app/.ai/pakemin.yaml": `# note\n${SCOPES}`, "outside.txt": "new\n" });
+  assert.deepEqual(check(root, 0, "app", "--baseline=HEAD", "--working-tree").notices, [governanceChanged("app/.ai/pakemin.yaml"), untrackedIgnored("outside.txt")]);
+});
+
+test("untracked files are listed but not evaluated", () => {
+  const root = repository({ ".ai/pakemin.yaml": `${SCOPES}rules:\n${forbids("repository.locked", "locked/**")}`, ".gitignore": "dist/\n" });
+  write(root, { "locked/new.txt": "new\n", "dist/out.js": "built\n", "nested/readme.txt": "text\n" });
+  git(path.join(root, "nested"), "init", "-q");
+  const report = check(root, 0, "--baseline=HEAD", "--working-tree");
+  assert.deepEqual(report.changes, []);
+  assert.deepEqual(report.notices, [untrackedIgnored("locked/new.txt", "nested")]);
+  assert.deepEqual(check(root, 0, "--baseline=HEAD", "--target=HEAD").notices, []);
+  git(root, "add", "locked");
+  assert.equal(check(root, 1, "--baseline=HEAD", "--working-tree").outcome, "fail");
+});
+
+test("untracked names that are not valid UTF-8 stay distinct", (t) => {
+  assert.equal(displayPath(Buffer.from("plain \\ name")), "plain \\ name");
+  assert.equal(displayPath(Buffer.from('"quoted')), '"\\"quoted"');
+  assert.equal(displayPath(Buffer.from([0xc3, 0xa9, 0x5c, 0xff])), '"\u00e9\\\\\\377"');
+  if (process.platform !== "linux") return t.diagnostic("file name case skipped");
+  const root = repository({ ".ai/pakemin.yaml": SCOPES });
+  for (const byte of [0xff, 0xfe]) fs.writeFileSync(Buffer.concat([Buffer.from(`${root}/x`), Buffer.from([byte])]), "");
+  assert.deepEqual(check(root, 0, "--baseline=HEAD", "--working-tree").notices, [untrackedIgnored('"x\\376"', '"x\\377"')]);
+});
+
+test("a long list of untracked files is complete, or the check stops", () => {
+  const root = repository({ ".ai/pakemin.yaml": SCOPES });
+  const name = "n".repeat(200);
+  fs.mkdirSync(path.join(root, name));
+  for (let index = 0; index < 3000; index += 1) fs.writeFileSync(path.join(root, name, `${name}-${index}`), "");
+  const [notice] = check(root, 0, "--baseline=HEAD", "--working-tree").notices;
+  assert.equal(notice.paths.length, 3000);
+  assert.ok(notice.paths.join("\0").length > 1024 * 1024);
+  assert.deepEqual(listUntracked({ path: root }, 1024 * 1024), { ok: false, errors: [{ code: "change-collection-failed", message: "git ls-files output exceeded the limit of 1 MiB; no partial result is reported" }] });
+});
+
 function run(root, args) {
-  return spawnSync(process.execPath, [BIN, "check", ...args], { cwd: root, encoding: "utf8" });
+  return spawnSync(process.execPath, [BIN, "check", ...args], { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
 }
 
 function check(root, status, ...args) {

@@ -9,7 +9,7 @@ import { detectLanguages, reportDetection, selectPresets } from "./languages.js"
 import { isFlagSet, parseOptions } from "./options.js";
 import { reportWriteResult, write } from "./output.js";
 import { validateProject } from "./validation.js";
-import { collectChanges, loadRevisions, resolveComparison, resolveRepository, verifyRepository } from "./verification/index.js";
+import { collectChanges, collectNotices, loadRevisions, resolveComparison, resolveRepository, verifyRepository } from "./verification/index.js";
 import { configurationEnvelope, runtimeEnvelope, runtimeError } from "./verification/changes.js";
 
 export function initCommand(args, io) {
@@ -168,7 +168,10 @@ function verifyChanges(root, baseline, target) {
   const collected = collectChanges(root, comparison.baseline, comparison.target);
   if (!collected.ok) return runtimeEnvelope(collected.errors);
 
-  return verifyRepository(revisions.governance, comparison, collected.changes);
+  const collectedNotices = collectNotices(repository, comparison, collected.changes, revisions.paths);
+  if (!collectedNotices.ok) return runtimeEnvelope(collectedNotices.errors);
+
+  return verifyRepository(revisions.governance, comparison, collected.changes, collectedNotices.notices);
 }
 
 export function doctorCommand(args, io) {
