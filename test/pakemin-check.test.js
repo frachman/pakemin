@@ -56,11 +56,12 @@ test("check prints a pass report with explicit zero counts for an empty diff", (
   const report = reportOf(result);
   assert.equal(result.status, 0);
   assert.deepEqual(report, {
-    contractVersion: "0",
+    contractVersion: "1",
     governanceSchemaVersion: "0",
     verificationMode: "repository",
     outcome: "pass",
     comparison: { source: "git", baseline: base, target, reproducible: true },
+    notices: [],
     changes: [],
     summary: { changes: 0, evaluations: 0, satisfied: 0, violated: 0, indeterminate: 0 },
     evaluations: []
@@ -77,11 +78,12 @@ test("check prints the required-present pass report", () => {
   const report = reportOf(result);
   assert.equal(result.status, 0);
   assert.deepEqual(report, {
-    contractVersion: "0",
+    contractVersion: "1",
     governanceSchemaVersion: "0",
     verificationMode: "repository",
     outcome: "pass",
     comparison: { source: "git", baseline: base, target, reproducible: true },
+    notices: [],
     changes: [{ kind: "modified", path: "src/app.js" }, { kind: "modified", path: "test/app.test.js" }],
     summary: { changes: 2, evaluations: 1, satisfied: 1, violated: 0, indeterminate: 0 },
     evaluations: [{
@@ -126,7 +128,7 @@ test("check prints a configuration envelope for broken governance", () => {
   const { root, base } = initRepo(BROKEN_RULE);
   const target = emptyCommit(root, "empty");
   const envelope = envelopeOf(runCheck(root, [`--baseline=${base}`, `--target=${target}`]), 3);
-  assert.equal(envelope.contractVersion, "0");
+  assert.equal(envelope.contractVersion, "1");
   assert.equal(envelope.errorKind, "configuration");
   assert.equal(envelope.exitCode, 3);
   assert.equal("outcome" in envelope, false);
@@ -235,20 +237,16 @@ test("check rejects unknown options and extra arguments", () => {
   assert.equal(JSON.parse(bareValue.stderr).errors[0].message, "invalid comparison: --baseline requires a value");
 });
 
-test("check reports clear target-path errors like the other commands", () => {
+test("check reports a missing or invalid path to verify as a runtime error", () => {
   const parent = temporary("pakemin-check-target-");
   const missing = path.join(parent, "nope");
   const missingResult = spawnSync(process.execPath, [BIN, "check", missing, "--baseline=x", "--target=y"], { cwd: parent, encoding: "utf8" });
-  assert.equal(missingResult.status, 1);
-  assert.equal(missingResult.stdout, "");
-  assert.match(missingResult.stderr, /Error: target path does not exist/);
+  assert.deepEqual(envelopeOf(missingResult, 4).errors, [{ code: "invalid-comparison", message: `path to verify does not exist: ${missing}` }]);
 
   const file = path.join(parent, "plainfile");
   fs.writeFileSync(file, "x\n");
   const fileResult = spawnSync(process.execPath, [BIN, "check", file, "--baseline=x", "--target=y"], { cwd: parent, encoding: "utf8" });
-  assert.equal(fileResult.status, 1);
-  assert.equal(fileResult.stdout, "");
-  assert.match(fileResult.stderr, /Error: target path exists but is not a directory/);
+  assert.deepEqual(envelopeOf(fileResult, 4).errors, [{ code: "invalid-comparison", message: `path to verify is not a directory: ${file}` }]);
 });
 
 test("check --help prints help without running", () => {

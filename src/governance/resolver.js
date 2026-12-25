@@ -59,10 +59,10 @@ function assertInput(governance, paths) {
 }
 
 function assertGovernance(governance) {
-  if (!safeRecord(governance) || governance.formatVersion !== "0" || !isAiPath(governance.manifest) || !safeArray(governance.sources) || !safeArray(governance.scopes) || !safeArray(governance.rules) || !safeArray(governance.exceptions)) throw internalError();
+  if (!safeRecord(governance) || governance.formatVersion !== "0" || !isCanonicalGovernancePath(governance.manifest) || !safeArray(governance.sources) || !safeArray(governance.scopes) || !safeArray(governance.rules) || !safeArray(governance.exceptions)) throw internalError();
   if (governance.sources.length === 0) throw internalError();
   const sources = new Set();
-  for (const source of governance.sources) { if (!isAiPath(source) || sources.has(source)) throw internalError(); sources.add(source); }
+  for (const source of governance.sources) { if (!isCanonicalGovernancePath(source) || sources.has(source)) throw internalError(); sources.add(source); }
   if (!sources.has(governance.manifest)) throw internalError();
   const scopes = new Map();
   for (const scope of governance.scopes) {
@@ -84,10 +84,12 @@ function assertGovernance(governance) {
     if (!entry(exception) || !identifier.test(exception.definition.id) || typeof exception.definition.rule !== "string" || typeof exception.definition.scope !== "string" || typeof exception.definition.reason !== "string" || exception.definition.reason.length === 0 || typeof exception.definition.approvedBy !== "string" || exception.definition.approvedBy.length === 0 || !safeArray(exception.definition.paths) || exception.definition.paths.length === 0 || !exception.definition.paths.every(isExactGovernancePath) || exceptions.has(exception.definition.id) || !rules.has(exception.definition.rule) || !scopes.has(exception.definition.scope)) throw internalError();
     exceptions.add(exception.definition.id);
   }
+  // Symlinks can place sources outside .ai, so check against the loaded sources instead of a path prefix.
+  if ([...governance.scopes, ...governance.rules, ...governance.exceptions].some((item) => !sources.has(item.source.document))) throw internalError();
 }
 
 function entry(value) { return safeRecord(value) && safeRecord(value.definition) && source(value.source); }
-function source(value) { return safeRecord(value) && value.layer === "repository" && isAiPath(value.document) && validPointer(value.field); }
+function source(value) { return safeRecord(value) && value.layer === "repository" && isCanonicalGovernancePath(value.document) && validPointer(value.field); }
 function normalizedRule(value) {
   if (value.description !== undefined && typeof value.description !== "string") return false;
   if (["allowed-paths", "forbidden-paths", "changed-path-requires-review"].includes(value.type)) return safeArray(value.paths) && value.paths.length > 0 && value.paths.every(isValidPattern);
@@ -95,7 +97,6 @@ function normalizedRule(value) {
 }
 function changedPart(value) { return safeRecord(value) && safeRecord(value.changedPaths) && safeArray(value.changedPaths.include) && value.changedPaths.include.length > 0 && value.changedPaths.include.every(isValidPattern); }
 function isValidPattern(value) { return typeof value === "string" && isCanonicalGovernancePath(value) && !value.startsWith("!") && !/[?\[\]{}\\]/.test(value) && !/[@+*!?]\(/.test(value) && value.split("/").every((segment) => segment === "**" || !segment.includes("**")); }
-function isAiPath(value) { return isCanonicalGovernancePath(value) && value.startsWith(".ai/"); }
 function safeRecord(value) { if (value === null || typeof value !== "object" || Array.isArray(value) || Object.getPrototypeOf(value) !== Object.prototype) return false; return Object.values(Object.getOwnPropertyDescriptors(value)).every((descriptor) => Object.hasOwn(descriptor, "value")); }
 function safeArray(value) { if (!Array.isArray(value) || Object.getPrototypeOf(value) !== Array.prototype) return false; const descriptors = Object.getOwnPropertyDescriptors(value); for (let index = 0; index < value.length; index += 1) if (!Object.hasOwn(descriptors, String(index)) || !Object.hasOwn(descriptors[String(index)], "value")) return false; return Object.values(descriptors).every((descriptor) => Object.hasOwn(descriptor, "value")); }
 function validPointer(value) { return typeof value === "string" && value.startsWith("/") && !/(?:^|[^~])~(?:$|[^01])/.test(value) && !/~[^01]/.test(value); }

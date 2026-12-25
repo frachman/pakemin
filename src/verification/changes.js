@@ -1,14 +1,39 @@
 import { compare } from "../governance/diagnostics.js";
 import { isCanonicalGovernancePath } from "../governance/paths.js";
 
+export const CONTRACT_VERSION = "1";
+
 const COMPARISON_FIELDS = ["baseline", "reproducible", "source", "target"];
 const CHANGE_KINDS = new Set(["added", "modified", "deleted", "renamed"]);
 
 export function runtimeError(code, message) { return { code, message }; }
 
-export function configurationEnvelope(errors) { return { ok: false, errorKind: "configuration", contractVersion: "0", exitCode: 3, errors }; }
+export function configurationEnvelope(errors) { return { ok: false, errorKind: "configuration", contractVersion: CONTRACT_VERSION, exitCode: 3, errors }; }
 
-export function runtimeEnvelope(errors) { return { ok: false, errorKind: "runtime", contractVersion: "0", exitCode: 4, errors: sortRuntimeErrors(errors) }; }
+export function runtimeEnvelope(errors) { return { ok: false, errorKind: "runtime", contractVersion: CONTRACT_VERSION, exitCode: 4, errors: sortRuntimeErrors(errors) }; }
+
+const NEXT_STEPS = {
+  "manifest-not-in-baseline": "Only the target has a manifest. A maintainer must review and merge the first manifest before the check can evaluate changes.",
+  "governance-file-untracked": "Stage the file with git add, using --force if Git ignores it.",
+  "missing-manifest": "Neither revision has a governance manifest."
+};
+const BYPASS = "A change cannot repair the baseline's governance without a one-time maintainer bypass.";
+const SEPARATE_CHANGE = "Repair the scopes in a separate change that does not touch this path.";
+
+// Adds the revision and a message for people. `duringEvaluation` marks errors found while resolving changed paths, which do not
+// block a change that leaves those paths alone.
+export function configurationErrors(errors, revision, { duringEvaluation = false } = {}) {
+  return errors.map(({ code, source, path }) => {
+    const location = source.field ? `${source.document} ${source.field}` : source.document;
+    return { code, revision, source, ...(path === undefined ? {} : { path }), message: [`${revision}: ${location}: ${code}${path === undefined ? "" : ` (${path})`}.`, nextStep(code, revision, duringEvaluation)].filter(Boolean).join(" ") };
+  });
+}
+
+function nextStep(code, revision, duringEvaluation) {
+  if (code === "governance-file-untracked") return NEXT_STEPS[code];
+  if (revision !== "baseline") return null;
+  return NEXT_STEPS[code] ?? (duringEvaluation && code === "ambiguous-scope-match" ? SEPARATE_CHANGE : BYPASS);
+}
 
 export function validateComparison(comparison) {
   const errors = [];

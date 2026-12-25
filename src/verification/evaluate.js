@@ -1,19 +1,19 @@
 import { compare } from "../governance/diagnostics.js";
 import { matchesGovernancePattern } from "../governance/paths.js";
 import { resolveGovernancePaths } from "../governance/resolver.js";
-import { classifyInputs, configurationEnvelope } from "./changes.js";
+import { classifyInputs, CONTRACT_VERSION, configurationEnvelope, configurationErrors } from "./changes.js";
 
 const KIND_ORDER = ["added", "modified", "deleted", "renamed"];
 const ROLE_ORDER = ["path", "source", "destination"];
 
-export function verifyRepository(governance, comparison, changes) {
+export function verifyRepository(governance, comparison, changes, notices = []) {
   const inputError = classifyInputs(comparison, changes);
   if (inputError) return inputError;
 
   const facts = changeFacts(changes);
   const uniquePaths = [...new Set(facts.map((fact) => fact.path))];
   const resolved = resolveGovernancePaths(governance, uniquePaths);
-  if (!resolved.ok) return configurationEnvelope(resolved.errors);
+  if (!resolved.ok) return configurationEnvelope(configurationErrors(resolved.errors, "baseline", { duringEvaluation: true }));
 
   const byPath = new Map(resolved.resolution.paths.map((entry) => [entry.path, entry]));
   const model = { exceptionsById: new Map(governance.exceptions.map((exception) => [exception.definition.id, exception])) };
@@ -24,11 +24,12 @@ export function verifyRepository(governance, comparison, changes) {
   return {
     ok: true,
     report: {
-      contractVersion: "0",
+      contractVersion: CONTRACT_VERSION,
       governanceSchemaVersion: "0",
       verificationMode: "repository",
       outcome: outcomeFor(evaluations),
       comparison: { source: comparison.source, baseline: comparison.baseline, target: comparison.target, reproducible: comparison.reproducible },
+      notices,
       changes: normalized,
       summary: summarize(normalized, evaluations),
       evaluations

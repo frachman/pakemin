@@ -285,7 +285,7 @@ test("CLI help advertises check and check requires comparison flags", () => {
   assert.equal(check.status, 4);
   assert.equal(check.stdout, "");
   const envelope = JSON.parse(check.stderr);
-  assert.equal(envelope.contractVersion, "0");
+  assert.equal(envelope.contractVersion, "1");
   assert.equal(envelope.errorKind, "runtime");
   assert.equal(envelope.exitCode, 4);
   assert.equal(envelope.errors.every((error) => error.code === "invalid-comparison"), true);

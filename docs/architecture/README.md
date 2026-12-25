@@ -14,4 +14,5 @@ Parent: [Documentation](../README.md)
 - [Rule model](rule-model.md): defines constraints for consistent agent behavior.
 - [Workflow model](workflow-model.md): defines reusable engineering processes.
 - [Adapter contract](adapter-contract.md): defines responsibilities and boundaries for vendor adapters.
-- [Verification Contract v0](verification-contract-v0.md): accepted normative repository-level evaluation and report contract.
+- [Verification Contract v1](verification-contract-v1.md): normative repository-level evaluation and report contract, with rules read from the baseline commit.
+- [Verification Contract v0](verification-contract-v0.md): superseded contract emitted by v0.2.x.

@@ -1,6 +1,6 @@
 # Verification Contract v0
 
-- Status: Normative specification
+- Status: Superseded by [Verification Contract v1](verification-contract-v1.md)
 - Contract version: 0
 - Governance schema version: 0
 - Target release: v0.2.0 (released)
