@@ -119,7 +119,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install Pakemin
-        run: npm install --global --ignore-scripts pakemin@0.3.0
+        run: npm install --global --ignore-scripts pakemin@0.3.1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -211,10 +211,10 @@ Pakemin is not an LLM wrapper, chat application, prompt marketplace, hosted memo
 
 ## Current Status
 
-Current stable: `v0.3.0`.
+Current stable: `v0.3.1`.
 
 The stable release includes project-owned `.ai` scaffolding, thin adapter generation, structural and Markdown-link validation, language presets, and repository governance verification through `pakemin check`. Task-aware verification remains deferred until a task-envelope contract exists. Plugin architecture, shared framework distribution, hosted services, and release automation remain outside the current scope.
 
 ## Support
 
-If Pakemin helps your project, give it a star, share it, or open an issue or pull request. Bug reports, adapter improvements, documentation fixes, and language preset feedback are welcome during the public preview stage. See [CONTRIBUTING.md](CONTRIBUTING.md) to set up a local checkout and contribute.
+If Pakemin helps your project, give it a star, share it, or open an issue or pull request. Bug reports, adapter improvements, documentation fixes, and language preset feedback are welcome during the public preview stage. Report security vulnerabilities privately, as described in [SECURITY.md](SECURITY.md). See [CONTRIBUTING.md](CONTRIBUTING.md) to set up a local checkout and contribute.
