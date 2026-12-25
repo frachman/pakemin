@@ -307,6 +307,13 @@ Status: Completed for v0.2.0
 
 Do not add schemas, plugin systems, hosted services, network integrations, or a broad agent runtime in this milestone.
 
+## Milestone 9: Governance Revision and Comparison Base
+
+Status: Planned
+
+- Read governance from the baseline commit, reject diverged baselines, and report ignored untracked files under Verification Contract v1. Accepted in [ADR-0015](../adr/0015-governance-revision-and-comparison-base.md).
+- Not implemented yet. Release number and date are not decided.
+
 ## Future Milestones: ADR-Gated Scope
 
 Status: Proposed, ADR Required

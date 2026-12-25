@@ -20,6 +20,7 @@ Parent: [Documentation](../README.md)
 - [ADR-0012: Governance Source Boundaries](0012-governance-source-boundaries.md): defines repository-visible governance and private-state boundaries.
 - [ADR-0013: Declarative Governance Schema](0013-declarative-governance-schema.md): defines a narrow YAML model for deterministic governance.
 - [ADR-0014: Least Change Verification](0014-least-change-verification.md): defines deterministic governance outcomes for actual changes.
+- [ADR-0015: Governance Revision and Comparison Base](0015-governance-revision-and-comparison-base.md): reads rules from the baseline commit and requires it to be an ancestor of the target.
 
 ## Format
 
