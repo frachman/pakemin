@@ -44,7 +44,8 @@ export function resolveRepository(root) {
   const result = git(root, ["rev-parse", "--show-toplevel"]);
   if (result.unavailable) return { ok: false, errors: [runtimeError("change-collection-failed", "git could not be started; check that it is installed and on PATH")] };
   if (!result.ok || !result.stdout.trim()) return { ok: false, errors: [runtimeError("change-collection-failed", `not a git work tree: ${root}`)] };
-  return { ok: true, path: result.stdout.trim() };
+  const prefix = git(root, ["rev-parse", "--show-prefix"]);
+  return { ok: true, path: result.stdout.trim(), prefix: prefix.stdout.replace(/\/?\n$/, "") };
 }
 
 function resolveRevision(repository, revision) {

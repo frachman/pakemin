@@ -1,2 +1,3 @@
 export { verifyRepository } from "./evaluate.js";
-export { collectChanges, resolveComparison } from "./git.js";
+export { collectChanges, resolveComparison, resolveRepository } from "./git.js";
+export { loadRevisions } from "./governance.js";
