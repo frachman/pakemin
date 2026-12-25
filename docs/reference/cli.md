@@ -78,6 +78,8 @@ Verifies a Git change set against repository governance and prints a determinist
 
 Supplying both target forms, or neither, is a runtime `invalid-comparison` error. Unknown options and extra arguments are rejected with the same `invalid-comparison` error instead of being silently ignored; use the `=` form for option values, for example `--baseline=main`. There are no silent defaults: Pakemin never infers a baseline or an unverifiable target. Untracked files are not collected because v0 change sets are Git diff results.
 
+A submodule is one changed path; Pakemin does not list the files inside it. An added, removed, or updated submodule is always listed, even if `.gitmodules` or Git configuration tells Git to ignore it. With `--working-tree`, uncommitted edits to tracked files inside a submodule also mark it as modified, while untracked files inside it do not.
+
 On a governance outcome, `check` prints the report as JSON on stdout and exits `0` for `pass`, `1` for `fail`, or `2` for `requires-review`. On a configuration or runtime failure it prints a diagnostic envelope as JSON on stderr and exits `3` or `4`; no report is printed. Reports keep `verificationMode: "repository"` and never claim task-authority compliance.
 
 ```text

@@ -5,7 +5,11 @@ All notable changes to Pakemin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.3] - Unreleased
+
+### Fixed
+
+- `pakemin check` no longer lets `ignore` settings in `.gitmodules` or Git configuration hide submodule changes. In 0.2.0 through 0.2.2, a change could add, update, or remove a submodule at a protected path and hide it by setting `ignore = all`, so `check` could report `pass`. This affects both `--target` and `--working-tree`. After upgrading, repositories that use these settings may see new `fail` or `requires-review` results, including for local edits inside a submodule with `--working-tree`. With `ignore = none`, untracked files inside a submodule no longer mark it as modified. Repositories without these settings get the same results as before.
 
 ### Changed
 
