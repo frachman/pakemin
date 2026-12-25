@@ -16,6 +16,7 @@ This is the provider-neutral post-flight contract for Verifiable Changes. It is 
 - Every configuration error has two new required fields, `revision` and `message`.
 - New diagnostic codes: `manifest-not-in-baseline` and `governance-file-untracked` (configuration), and `governance-read-failed` (runtime).
 - Rule evaluation, evidence, reason codes, outcomes, and exit code meanings are unchanged.
+- Some failures move to the exit code that matches their meaning. A path to verify that does not exist or is not a directory, and a governance file that cannot be read, exited `1` with plain text in v0.2.x. They now exit `4` with the runtime envelope.
 
 ## Normative Language and Mode
 
@@ -57,6 +58,8 @@ Validation covers both revisions and all of the following:
 2. Resolution of every declared exception path, as for an empty requested path set. This rejects `exception-outside-scope` before it reaches a baseline, where it would stop every later verification.
 
 If either revision fails, verification stops with exit `3`. A target error is reported even when the change does not touch governance files. The target's scopes are not resolved against the changed paths, so a target that makes a changed path ambiguous is reported only when it becomes the baseline.
+
+A revision has no manifest when `.ai/pakemin.yaml` is absent, when `.ai` is absent, or when the verified root is not a directory in that commit. The last two are common in a baseline from before Pakemin was adopted. None of them is `invalid-governance-root`, which applies only when `.ai` exists but is not a usable directory.
 
 | Baseline | Target | Result |
 | --- | --- | --- |
@@ -232,6 +235,8 @@ The governance paths of a revision are its manifest, every include, every symlin
 
 `untracked-files-ignored` covers the whole Git working tree and lists every file, not only directories. An untracked nested repository is one path without a trailing slash. Git decides which files are ignored, including through the user's own ignore settings. Untracked paths are not evaluated, so they do not have to be canonical governance paths. This notice MUST NOT appear for a commit target.
 
+File names that are not valid UTF-8 MUST NOT stop verification or be merged into one entry. If an untracked path is not valid UTF-8, or starts with `"`, it is reported in quoted form: surrounded by `"`, with `\` written as `\\`, `"` as `\"`, and each byte that is not part of a well-formed UTF-8 sequence as `\` and three octal digits. All other paths are reported unchanged. This describes the string value, before JSON escaping. Different file names therefore always give different entries.
+
 ## Rule Reason Codes
 
 | Rule type | State | Reason code |
@@ -297,7 +302,7 @@ Each error contains exactly `code` and a deterministic `message`. Errors sort by
 
 | Code | Trigger |
 | --- | --- |
-| `invalid-comparison` | A comparison argument is missing or invalid, a revision does not resolve, or the baseline is not an ancestor |
+| `invalid-comparison` | A comparison argument is missing or invalid, the path to verify does not exist or is not a directory, a revision does not resolve, or the baseline is not an ancestor |
 | `governance-read-failed` | A governance file exists but cannot be read, such as a permission error or a missing Git object |
 | `change-collection-failed` | Git changes or untracked files cannot be obtained completely, or the path is not in a Git working tree |
 | `unsupported-change-kind` | Git reports a change outside the supported kinds |
@@ -381,6 +386,10 @@ Expected exit: `1`.
 | The manifest is a symlink inside `.ai`, and only its destination changes. | `governance-changed` lists the destination. |
 | The manifest is a symlink inside `.ai`, and a change points it to another file in `.ai`. | `governance-changed` lists the symlink. |
 | A committed manifest symlink leaves `.ai`. | `manifest-outside-ai`, exit `3`. |
+| The baseline has no `.ai`, and the target adds a valid manifest. | `manifest-not-in-baseline` for `baseline` only, exit `3`. |
+| The verified root is a subdirectory that the baseline does not contain, and the target adds it with a valid manifest. | `manifest-not-in-baseline` for `baseline` only, exit `3`. |
+| Neither revision has `.ai`. | `missing-manifest` for `baseline`, exit `3`. |
+| `.ai` is a regular file in the baseline. | `invalid-governance-root` for `baseline`, exit `3`. |
 | Only the target has a manifest, and that manifest has an unknown rule type. | `manifest-not-in-baseline` for `baseline`, then `unknown-rule-type` for `target`; exit `3`. |
 | The target adds an exception outside its scope. | `exception-outside-scope` for `target`, exit `3`, even if no changed path uses it. |
 | The baseline already contains that exception and the target repairs it. | `exception-outside-scope` for `baseline`, exit `3`; the message gives the location and mentions the bypass. |
@@ -389,6 +398,8 @@ Expected exit: `1`.
 | With a working-tree target, the manifest includes a new file that is not staged, ignored or not. | `governance-file-untracked` for `target`, exit `3`. |
 | The same file is staged with `git add --force`. | The file is accepted; `governance-changed` lists the include and the manifest. |
 | A working-tree target has `src/new.js` untracked and `dist/out.js` ignored. | `untracked-files-ignored` lists only `src/new.js`; the outcome is unchanged. |
+| Two untracked files are named `x` followed by the byte `ff`, and `x` followed by the byte `fe`. | `untracked-files-ignored` lists `"x\376"` and `"x\377"`, including the quotes, in that order; the outcome is unchanged. |
+| The path to verify does not exist. | `invalid-comparison`, exit `4`, runtime envelope. |
 | The list of untracked files exceeds the implementation limit. | `change-collection-failed`, exit `4`, no report. |
 
 ### Other required fixtures
@@ -446,6 +457,8 @@ The rule in the baseline decides. A change that removes this rule still requires
 ## Moving from Contract v0
 
 - Tools that require `contractVersion: "0"` or the exact v0 fields must accept version `1`, `notices`, and the new error fields.
+- In v0.2.x, a path that does not exist or is not a directory, or a governance file that cannot be read, exited `1` with plain text. Scripts that treat exit `1` as a rule violation no longer confuse the two, but scripts that match the old text or exit code must expect exit `4` and a JSON envelope.
+- With `--working-tree`, a manifest or include that is not in the Git index now stops with `governance-file-untracked` and exit `3`. In v0.2.x it was used without a warning. Stage new governance files with `git add`, or `git add --force` if Git ignores them, before running the check.
 - Before upgrading, run the new version on the latest commit of the default branch:
 
   ```text
