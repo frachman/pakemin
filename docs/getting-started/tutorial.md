@@ -128,7 +128,7 @@ From here, your team and your AI coding agents read the same version-controlled 
 
 ## 7. Verify a Change with Governance Rules
 
-Pakemin v0.2.0 adds repository-level verification through `pakemin check`. Governance rules are declarative and live in a project-owned `.ai/pakemin.yaml`. A minimal example requires a test change whenever a source file changes:
+`pakemin check` adds repository-level verification. Governance rules are declarative and live in a project-owned `.ai/pakemin.yaml`. A minimal example requires a test change whenever a source file changes:
 
 ```yaml
 formatVersion: "0"
@@ -147,7 +147,7 @@ rules:
         include: ["test/**"]
 ```
 
-Commit the governance file first: rules only apply when they are in the baseline commit. Then create a source change without its required test change and commit that too:
+Commit the governance file first, because `check` reads rules from the baseline commit. Then create a source change without its required test change and commit that too:
 
 ```text
 git add .ai/pakemin.yaml
@@ -163,11 +163,15 @@ Verify the change against governance, comparing the governance commit with the c
 pakemin check --baseline=<governance-revision> --target=<change-revision>
 ```
 
-The baseline must be an ancestor of the target. Pakemin does not choose a merge-base for you; any merge-base suggestion is for local diagnosis only. A rule change in the target applies to later changes, not this one. Notices do not alter the outcome or exit code. This change breaks the rule, so `check` prints a JSON report with `"outcome": "fail"` and exits `1`. Commit a matching `test/app.test.js` change, then rerun the check with the new target commit (for example, update `--target` to that commit ID) to see `"outcome": "pass"` and exit `0`. A rule that requires human review instead exits `2` with `"outcome": "requires-review"`.
+Any revision Git accepts works here: a branch name, a tag, or a commit ID. The baseline must be an ancestor of the target.
+
+This change breaks the rule, so `check` prints a JSON report with `"outcome": "fail"` and exits `1`. Commit a matching `test/app.test.js` change, then rerun the check with the new target commit to see `"outcome": "pass"` and exit `0`. A rule that requires human review instead exits `2` with `"outcome": "requires-review"`.
 
 `check` requires an explicit `--baseline` and exactly one of `--target=<revision>` or `--working-tree`; it never infers a comparison for you. See the [CLI reference](../reference/cli.md) for the full contract.
 
-For local rule trials, commit only the governance files, run the check on the remaining work, then remove the trial commit while retaining edits:
+### Try New Rules Locally
+
+Rules come from the baseline commit, so an uncommitted rule change has no effect yet. To try one, commit only the governance files, check your remaining uncommitted work, then remove the trial commit. You do not need to push it:
 
 ```text
 git commit -m "Try governance rules" .ai/pakemin.yaml
@@ -175,4 +179,6 @@ pakemin check --baseline=HEAD --working-tree
 git reset --soft HEAD^
 ```
 
-A new include must also be staged before a working-tree check. For migration details, see [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0).
+The last command keeps your edits. Stage a new manifest or include with `git add` first, and name every changed governance file in the commit command.
+
+If you used `check` before v0.3.0, see [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0).

@@ -28,7 +28,7 @@ flowchart TD
 
 ## Governance checks
 
-`pakemin check` loads committed rules from the baseline, so rule changes take effect for subsequent changes. The first pull request adding a manifest exits `3` and needs maintainer review and merge before the check is required. CI uses the platform merge commit and human review gates; notices do not change outcomes. See [Run Pakemin in CI](ci.md) and [Verification Contract v1](../architecture/verification-contract-v1.md).
+`pakemin check` compares Git changes with path rules in `.ai/pakemin.yaml`. It reads the rules from the baseline commit, so a change cannot loosen a rule to pass its own check. See [Run Pakemin in CI](ci.md) for pull requests and [Verification Contract v1](../architecture/verification-contract-v1.md) for the exact behavior.
 
 ## Open Questions
 
