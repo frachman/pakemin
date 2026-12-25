@@ -14,7 +14,7 @@ Please include:
 - The command you ran, and a minimal repository or manifest that shows the problem.
 - What you expected and what happened.
 
-Remove credentials and private project content first.
+Remove credentials and private project content first. Test only on repositories you own or have permission to test.
 
 Pakemin is maintained by one person, so there is no guaranteed response time. The maintainer discusses the report with you in the private advisory and publishes details after a fixed version is released.
 
