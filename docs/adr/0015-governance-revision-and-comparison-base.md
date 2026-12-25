@@ -1,6 +1,6 @@
 # ADR-0015: Governance Revision and Comparison Base
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-25
 - Decision owners: Farandy Rachman
 
@@ -11,7 +11,6 @@
 - **A change can rewrite the rules that judge it.** Removing a rule in the same change set turns `fail` into `pass`. A review rule that covers the manifest can be removed in the same way.
 - **The report does not identify its rules.** The same baseline and target commits can produce `fail` or `pass` depending on uncommitted files, and both reports say `reproducible: true`. This conflicts with [ADR-0013](0013-declarative-governance-schema.md), which requires identical committed inputs to resolve to identical governance.
 - **A diverged baseline mixes in unrelated changes.** `check` diffs the two commits directly. If the baseline branch moved ahead, its own changes appear reversed in the diff. A trial on real project history showed a source change without tests satisfying a test rule, because the baseline branch had changed test files.
-
 - **The checked change can hide parts of its own diff.** Git honors `ignore = all` in a committed `.gitmodules`. In v0.2.2, a change can add a submodule at a forbidden path and hide it from the change set this way.
 
 Untracked files are a related gap. `--working-tree` skips them without saying so, and the closed v0 report has no place to mention it.
