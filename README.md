@@ -86,9 +86,9 @@ pakemin check --baseline=HEAD --working-tree
 
 The report shows `"outcome": "fail"` and the command exits `1`. Change a file under `test/` as well, run `git add test`, and repeat the check: the outcome is `pass` and the exit code is `0`.
 
-`check` reads `.ai/pakemin.yaml` (and any declared governance includes), not `.ai/rules/*.md`. Without a manifest, it reports a missing-manifest configuration error and exits `3`. Untracked files are not included, so stage new files with `git add` before checking the working tree. The check evaluates repository path rules and does not enforce task authority or prove that a change is correct.
+`check` reads `.ai/pakemin.yaml` (and declared governance includes) from the committed baseline, not from the change being checked. Commit rule changes before they take effect. To try rules locally, commit the governance files, run the check against the remaining working tree, then use `git reset --soft HEAD^` to keep the edits. A first pull request adding the manifest exits `3`; a maintainer must review and merge it before making the check required. Rules apply to later changes. Notices do not change the outcome or exit code. The check evaluates repository path rules and does not prove that a change is correct.
 
-Review changes to `.ai/` rules and governance carefully. A change can loosen a rule in the same change set it is meant to govern, so the check cannot replace human review of governance changes. See the [CLI reference](docs/reference/cli.md) and [Governance Schema v0](docs/reference/governance-schema-v0.md) for details.
+Protect rule changes with human review, and require CI to use the platform pull request merge commit as its baseline, verify the head parent, and require branches to be up to date. Never use a merge-base in CI. A local `git merge-base` suggestion is for diagnosing ancestry only. See [Run Pakemin in CI](docs/getting-started/ci.md) and the [CLI reference](docs/reference/cli.md).
 
 ### 3. Run the check in CI
 

@@ -26,7 +26,8 @@ flowchart TD
   D --> E[Development tools]
 ```
 
-## Open Questions
+## Governance checks
 
-- What is the smallest valid Pakemin-compatible project?
-- Which files are normative and which are recommendations?
+`pakemin check` loads rules from the committed baseline. Commit rule changes before they take effect; stricter rules govern subsequent changes. The first pull request adding a manifest exits `3` and needs maintainer review and merge before the required check is enabled. CI must take its baseline from the platform merge commit, verify the pull request head, and require up-to-date branches and human review. A local merge-base suggestion is diagnostic only. Notices do not change outcomes. The CI guide will receive the final workflow and verified sample output from Nexus.
+
+For migration details, see `Moving from Contract v0` in the Verification Contract v1 documentation.
