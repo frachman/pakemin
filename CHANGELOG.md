@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.3.1] - Unreleased
 
+### Security
+
+- `pakemin check` no longer cuts option values at a second `=`. In 0.2.0 through 0.3.0, a revision name such as `rel=bad` was read as `rel`. If `rel` also existed, `check` compared the wrong revision and could report `pass`. This affects `--baseline` and `--target`. The documented CI workflow, which uses `HEAD^1` and `HEAD`, is not affected.
+
 ### Fixed
 
 - Option values that contain `=`, such as `--target=feature=one`, are now read in full by every command.

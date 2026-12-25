@@ -322,8 +322,8 @@ New features wait. First, show that `pakemin check` is reliable in real projects
 
 ### Now: Safe to Use Today
 
-1. **Publish v0.3.0 to npm.** Done when npm shows the version, the CI example in the README runs, and the GitHub release is published.
-2. **Release v0.3.1.** Keep option values that contain `=` intact and add a private way to report vulnerabilities. Done when both are released and the fix has a test.
+1. **Publish v0.3.1 to npm.** Done when npm shows the version, the CI example in the README runs, and the GitHub release is published.
+2. **Offer a private way to report vulnerabilities.** Done when `SECURITY.md` is released and people outside the project can open the private report form.
 3. **Use Pakemin on its own repository, then on a second one.** Start without making the check required. The check uses the published CLI, not code from the pull request, so this follows the npm release. Done when both repositories have run it on every pull request for four weeks and every wrong result is recorded.
 
 ### Next: Trusted by Others
