@@ -73,7 +73,7 @@ pakemin check [path] [--baseline=<revision>] [--target=<revision>] [--working-tr
 
 Verifies a Git change set against repository governance and prints a deterministic Verification Contract v0 report. `--baseline` is required. Choose exactly one target form:
 
-- `--target=<revision>` compares two resolved commit object IDs and sets `reproducible: true`.
+- `--target=<revision>` compares the baseline commit directly with the target commit and sets `reproducible: true`. Governance is loaded from the files in the checked-out working tree; it is not loaded from the baseline or target commit. Pakemin does not calculate a merge-base. For local checks on a branch that may be behind, pass the output of `git merge-base <base> <target>` as the baseline. For CI, follow the [CI guide](../getting-started/ci.md).
 - `--working-tree` compares the baseline commit to the current working tree and sets `reproducible: false`.
 
 Supplying both target forms, or neither, is a runtime `invalid-comparison` error. Unknown options and extra arguments are rejected with the same `invalid-comparison` error instead of being silently ignored; use the `=` form for option values, for example `--baseline=main`. There are no silent defaults: Pakemin never infers a baseline or an unverifiable target. Untracked files are not collected because v0 change sets are Git diff results.

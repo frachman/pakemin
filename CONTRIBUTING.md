@@ -63,4 +63,5 @@ Do not push release-bound changes directly to `master` without maintainer approv
 - Open pull requests against the appropriate version branch, not directly against `master` for release-bound work.
 - Ensure `npm test` and `npm run validate` pass before requesting review.
 - Keep documentation changes scoped to their stated milestone.
+- Include documentation for every behavior change in the same pull request, or explain why the documentation does not need to change.
 - Report assumptions when a requirement is unclear rather than inventing behavior beyond the documented scope.

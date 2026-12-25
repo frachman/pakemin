@@ -14,13 +14,7 @@ When each file contains full instructions, the project gradually accumulates con
 
 ## Current Status
 
-Current stable: `v0.2.2`.
-
-The stable release includes a small CLI with a single runtime dependency (`yaml`), v1-oriented `.ai` scaffolding, thin adapter generation, validation, language presets, governance verification through `pakemin check`, and a reference repository. Task-aware verification remains deferred until a task-envelope contract exists.
-
-`pakemin check` evaluates path-based rules in `.ai/pakemin.yaml`; it does not read the Markdown rules in `.ai/rules/` or enforce task authority.
-
-Pakemin does not include plugin architecture, hosted services, automated extraction, or agent orchestration.
+Pakemin provides `.ai` scaffolding, adapter generation, local validation, language presets, and repository-level governance checks. `pakemin check` evaluates path-based rules from `.ai/pakemin.yaml`; it does not read `.ai/rules/*.md` or enforce task authority. See the [README Quick Start](../../README.md#quick-start) for the command flow and the [CLI reference](../reference/cli.md) for exact behavior and limits.
 
 ## Basic Model
 

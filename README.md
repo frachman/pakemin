@@ -123,10 +123,16 @@ jobs:
           persist-credentials: false
 
       - name: Check pull request against governance
-        run: pakemin check --baseline=HEAD^1 --target=HEAD
+        run: |
+          target="$(git rev-parse HEAD)"
+          baseline="$(git rev-parse HEAD^1)"
+          # Validate governance in the pull request result before checking the base.
+          pakemin check --baseline="$target" --target="$target" >/dev/null
+          git checkout --quiet --detach "$baseline"
+          pakemin check --baseline="$baseline" --target="$target"
 ```
 
-A pull request can loosen `.ai/pakemin.yaml` or edit this workflow and still pass, so require human review for both. By default, exit `2` (`requires-review`) fails the job. See [Run Pakemin in CI](docs/getting-started/ci.md) for exit codes, code owner setup, and an option to report exit `2` as a warning.
+The manifest must already be present in the base branch; a PR that first adds it exits `3`. This checks a PR against the rules from its base, preventing it from loosening rules for itself; changes to governance can affect the next PR, and a PR can edit this workflow, so require human review for both. By default, exit `2` (`requires-review`) fails the job. See [Run Pakemin in CI](docs/getting-started/ci.md) for exit codes, code owner setup, and an optional variant to report exit `2` as a warning.
 
 ## What Pakemin Creates
 

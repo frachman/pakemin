@@ -1,6 +1,6 @@
 # First-Time User Tutorial
 
-This walkthrough takes a new project from installing Pakemin to verifying a real change with governance rules. It is the hands-on companion to the [Quick Start](../../README.md#quick-start).
+This tutorial covers project setup and a first governance check. For the complete command sequence from initialization through `check`, use the [README Quick Start](../../README.md#quick-start).
 
 ## 1. Install Pakemin
 
@@ -109,7 +109,11 @@ Re-run validation to confirm your edit stays consistent:
 pakemin validate --adapters
 ```
 
-Validation remains green after your edit. You now have a working, validated Pakemin project with a complete documented starter for your project knowledge.
+Validation confirms the starter structure and links. It does not assess whether your project description is complete; review that content with your team.
+
+## Before the Governance Check
+
+The remaining steps require a Git repository. If your project is not one yet, run `git init` first. Commit the governance manifest before the change you want to check so it is present at the baseline revision. Adjust `src/**` and `test/**` in the example rule to match your repository.
 
 ## 6. Commit Your Project Knowledge
 
@@ -159,6 +163,6 @@ Verify the change against governance, comparing the governance commit with the c
 pakemin check --baseline=<governance-revision> --target=<change-revision>
 ```
 
-Any revision Git accepts works here: a branch name, a tag, or a commit ID. This change breaks the rule, so `check` prints a JSON report with `"outcome": "fail"` and exits `1`. Commit a matching `test/app.test.js` change and rerun the same command to see `"outcome": "pass"` and exit `0`. A rule that requires human review instead exits `2` with `"outcome": "requires-review"`.
+Any revision Git accepts works here: a branch name, a tag, or a commit ID. This change breaks the rule, so `check` prints a JSON report with `"outcome": "fail"` and exits `1`. Commit a matching `test/app.test.js` change, then rerun the check with the new target commit (for example, update `--target` to that commit ID) to see `"outcome": "pass"` and exit `0`. A rule that requires human review instead exits `2` with `"outcome": "requires-review"`.
 
 `check` requires an explicit `--baseline` and exactly one of `--target=<revision>` or `--working-tree`; it never infers a comparison for you. See the [CLI reference](../reference/cli.md) for the full contract.

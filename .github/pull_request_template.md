@@ -17,6 +17,7 @@ List the checks you ran:
 - [ ] Adapter changes remain thin and point to the portable core.
 - [ ] Preset changes are explicit and do not silently modify source code.
 - [ ] New architectural decisions are documented in an ADR when needed.
+- [ ] Behavior changes include their documentation in this pull request, or explain why documentation does not need to change.
 
 ## Notes
 
