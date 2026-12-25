@@ -1,24 +1,70 @@
 # Run Pakemin in CI
 
-This guide describes the required pull request gates for Contract v1. The final workflow from Nexus is pending; insert and verify it here before release:
+This GitHub Actions workflow checks pull requests with the platform merge commit as the target and its first parent as the baseline. It installs the pinned CLI before checkout, fetches both parents, and checks that the second parent is the pull request head.
 
-> **Pending Nexus:** final workflow example and verified example output will be added here. No output is shown until supplied and checked against the implementation.
+```yaml
+# .github/workflows/pakemin.yml
+name: Pakemin
 
-The first pull request that adds `.ai/pakemin.yaml` cannot be evaluated under its own rules. It exits `3` with `manifest-not-in-baseline`. A maintainer must review and merge that manifest first, then make the check required. Existing pull requests need a new event after the merge because reruns use their original merge commit. If the check is already required, a one-time administrator bypass is needed to add the first manifest or repair/remove an invalid baseline; record the reason and restore protection.
+on:
+  pull_request:
 
-For `pull_request`, CI takes the baseline from the platform merge commit's first parent (`HEAD^1`) and verifies `HEAD^2` is the pull request head before invoking Pakemin. Keep the branch up to date with the base branch and require that condition before merging. Do not use `git merge-base` in CI: Pakemin does not compute it, and an older baseline can bring older rules. A merge-base suggestion from an error is for local diagnosis only. Push events are post-facto checks, and merge queue and `pull_request_target` baselines are not supported by the accepted ADR.
+permissions:
+  contents: read
 
-The baseline supplies both the rules and the diff base. A governance change is validated in its target but does not govern itself; its rules apply to subsequent changes once committed in the baseline. Notices such as `governance-changed` do not change the result or exit code. Keep CI's Pakemin version pinned outside the proposed change and protect workflow changes too.
+jobs:
+  check:
+    name: Pakemin check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
 
-| Exit | Meaning | Job result |
-| --- | --- | --- |
-| `0` | `pass` | Passes |
-| `1` | `fail` | Fails |
-| `2` | `requires-review` | Fails by default |
-| `3` | Invalid/missing baseline or target governance, including first manifest | Fails |
-| `4` | Runtime or invalid comparison, including non-ancestor baseline | Fails |
+      - name: Install Pakemin
+        run: npm install --global --ignore-scripts pakemin@0.3.0
 
-A review rule can narrowly cover the manifest and governance directory:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check pull request against governance
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$(git rev-parse HEAD^2)" != "$PR_HEAD" ]; then
+            echo "Pull request head does not match merge commit parent" >&2
+            exit 4
+          fi
+          pakemin check --baseline=HEAD^1 --target=HEAD
+```
+
+The baseline is `HEAD^1`, the platform merge commit's base parent. Pakemin reads rules from that commit and diffs it against the merge target. On an ordinary branch commit, `HEAD^1` covers only the latest commit and can miss earlier violations. A shallow clone that lacks required history can exit `4`. Never compute a merge-base for CI; merge-base advice is for local diagnosis only. Require branches to be up to date before merging.
+
+The first pull request adding `.ai/pakemin.yaml` exits `3` with `manifest-not-in-baseline`. A maintainer must review and merge the manifest before making Pakemin required. Open pull requests need a new event after that merge because reruns use the original merge commit. If the check is already required, an administrator must bypass it once to add the first manifest, repair an invalid baseline, or remove Pakemin; record the reason and restore protection.
+
+Committed rules apply to subsequent changes. The target governance is validated but does not govern its own change. Notices do not change the outcome or exit code. Exit `3` also covers unstaged governance files in a working-tree check. Exit `4` includes invalid comparisons and runtime problems such as a missing path or unreadable governance file.
+
+By default, exit `2` (`requires-review`) fails the job. If Code Owner review is enforced for the matching paths, replace the check step's `run` body with this variant:
+
+```yaml
+        run: |
+          if [ "$(git rev-parse HEAD^2)" != "$PR_HEAD" ]; then
+            echo "Pull request head does not match merge commit parent" >&2
+            exit 4
+          fi
+          code=0
+          pakemin check --baseline=HEAD^1 --target=HEAD || code=$?
+          if [ "$code" -eq 2 ]; then
+            echo "::warning title=Pakemin::Human review required. See the report in this log."
+            exit 0
+          fi
+          exit "$code"
+```
+
+Example review rule:
 
 ```yaml
 rules:
@@ -30,6 +76,16 @@ rules:
       - ".ai/governance/**"
 ```
 
-Add other included governance paths and symlink paths if used. This rule requires a human decision for matching changes; enforce that decision through required Code Owner review and branch protection. The example intentionally does not cover all of `.ai/`.
+Add every include path outside `.ai/governance/`, plus any symlink used to reach the manifest or include and each symlink destination. Update the rule when those paths move. `.ai/**` also matches `.ai/memory/active.md`, causing routine memory edits to require review. The listed narrow paths require human review only for those paths.
 
-`CODEOWNERS` only requests review. Require Code Owner review, dismiss stale approvals, require the Pakemin status check, and require branches to be up to date in branch protection or a ruleset. Also protect the workflow and `CODEOWNERS` files. Local ancestry advice is not a CI baseline policy.
+```text
+# .github/CODEOWNERS
+/.ai/pakemin.yaml      @your-org/maintainers
+/.ai/governance/       @your-org/maintainers
+/.github/workflows/    @your-org/maintainers
+/.github/CODEOWNERS    @your-org/maintainers
+```
+
+`CODEOWNERS` only requests review. Require Code Owner review, dismiss stale approvals, require the `Pakemin check` status, and require branches to be up to date in branch protection or a ruleset. Code owners need write access, and authors cannot approve their own pull requests. Protect the workflow and `CODEOWNERS` files too.
+
+Exit `2` remains a review outcome; approving does not change a rerun's result. See [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0) for migration details.

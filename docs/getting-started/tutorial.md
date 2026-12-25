@@ -167,4 +167,12 @@ The baseline must be an ancestor of the target. Pakemin does not choose a merge-
 
 `check` requires an explicit `--baseline` and exactly one of `--target=<revision>` or `--working-tree`; it never infers a comparison for you. See the [CLI reference](../reference/cli.md) for the full contract.
 
-For local rule trials, commit only the governance files, run `pakemin check --baseline=HEAD --working-tree` on the remaining work, then run `git reset --soft HEAD^` to remove the trial commit while retaining edits. A newly added manifest or include must be staged first. For migration details, see `Moving from Contract v0` in the Verification Contract v1 documentation.
+For local rule trials, commit only the governance files, run the check on the remaining work, then remove the trial commit while retaining edits:
+
+```text
+git commit -m "Try governance rules" .ai/pakemin.yaml
+pakemin check --baseline=HEAD --working-tree
+git reset --soft HEAD^
+```
+
+A new include must also be staged before a working-tree check. For migration details, see [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0).
