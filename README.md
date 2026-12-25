@@ -86,9 +86,9 @@ pakemin check --baseline=HEAD --working-tree
 
 The report shows `"outcome": "fail"` and the command exits `1`. Change a file under `test/` as well, run `git add test`, and repeat the check: the outcome is `pass` and the exit code is `0`.
 
-`check` reads `.ai/pakemin.yaml` (and any declared governance includes), not `.ai/rules/*.md`. Without a manifest, it reports a missing-manifest configuration error and exits `3`. Untracked files are not included, so stage new files with `git add` before checking the working tree. The check evaluates repository path rules and does not enforce task authority or prove that a change is correct.
+`check` reads `.ai/pakemin.yaml` (and declared governance includes) from the committed baseline, not from the change being checked. It does not execute `.ai/rules/*.md`. Commit rule changes before they take effect. To try rules locally, commit the governance files, run the check against the remaining working tree, then use `git reset --soft HEAD^` to keep the edits. A new manifest or include must be staged; unstaged governance files cause exit `3` for a working-tree check. New untracked source files are reported in notices and do not change the outcome or exit code. A first pull request adding the manifest exits `3`; a maintainer must review and merge it before making the check required. Rules apply to later changes. The check evaluates repository path rules and does not prove that a change is correct. See [Governance Schema v0](docs/reference/governance-schema-v0.md).
 
-Review changes to `.ai/` rules and governance carefully. A change can loosen a rule in the same change set it is meant to govern, so the check cannot replace human review of governance changes. See the [CLI reference](docs/reference/cli.md) and [Governance Schema v0](docs/reference/governance-schema-v0.md) for details.
+Protect rule changes with human review, and require CI to use the platform pull request merge commit as its baseline, verify the head parent, and require branches to be up to date. Never use a merge-base in CI. A local `git merge-base` suggestion is for diagnosing ancestry only. See [Run Pakemin in CI](docs/getting-started/ci.md) and the [CLI reference](docs/reference/cli.md).
 
 ### 3. Run the check in CI
 
@@ -114,27 +114,28 @@ jobs:
           node-version: "24"
           package-manager-cache: false
 
-      - name: Install Pakemin
-        run: npm install --global --ignore-scripts pakemin@0.2.3
-
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
 
+      - name: Install Pakemin
+        run: npm install --global --ignore-scripts pakemin@0.3.0
+
       - name: Check pull request against governance
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          target="$(git rev-parse HEAD)"
-          baseline="$(git rev-parse HEAD^1)"
-          # Validate governance in the pull request result before checking the base.
-          pakemin check --baseline="$target" --target="$target" >/dev/null
-          git checkout --quiet --detach "$baseline"
-          pakemin check --baseline="$baseline" --target="$target"
+          if [ "$(git rev-parse HEAD^2)" != "$PR_HEAD" ]; then
+            echo "Pull request head does not match merge commit parent" >&2
+            exit 4
+          fi
+          pakemin check --baseline=HEAD^1 --target=HEAD
 ```
 
 The manifest must already exist in the base branch. The first pull request that adds it will exit with code `3`.
 
-The check uses the base branch rules, so a pull request cannot loosen a rule to pass its own check. Rule changes can still affect later pull requests, and a pull request can also change this workflow. Require human review for both.
+The check uses the base branch rules, so a pull request cannot loosen a rule to pass its own check. Rule changes can still affect later pull requests, and a pull request can also change this workflow. Require human review for both. `HEAD^1` is correct for the platform pull request merge commit; on an ordinary branch commit it checks only the latest commit and can miss earlier violations. A shallow clone without needed history can exit `4`.
 
 By default, exit `2` (`requires-review`) fails the job. See [Run Pakemin in CI](docs/getting-started/ci.md) for exit codes, code owner setup, and an option to report exit `2` as a warning.
 
@@ -206,7 +207,7 @@ Pakemin is not an LLM wrapper, chat application, prompt marketplace, hosted memo
 
 ## Current Status
 
-Current stable: `v0.2.3`.
+Current stable: `v0.3.0`.
 
 The stable release includes project-owned `.ai` scaffolding, thin adapter generation, structural and Markdown-link validation, language presets, and repository governance verification through `pakemin check`. Task-aware verification remains deferred until a task-envelope contract exists. Plugin architecture, shared framework distribution, hosted services, and release automation remain outside the current scope.
 

@@ -1,6 +1,6 @@
 # Run Pakemin in CI
 
-This guide runs `pakemin check` on pull requests and explains review controls. Merge `.ai/pakemin.yaml` into the base branch first; a PR that first adds the manifest is checked without it and exits `3`.
+This GitHub Actions workflow checks pull requests with the platform merge commit as the target and its first parent as the baseline. It installs the pinned CLI before checkout, fetches both parents, and checks that the second parent is the pull request head.
 
 ```yaml
 # .github/workflows/pakemin.yml
@@ -23,7 +23,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install Pakemin
-        run: npm install --global --ignore-scripts pakemin@0.2.3
+        run: npm install --global --ignore-scripts pakemin@0.3.0
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -31,37 +31,32 @@ jobs:
           persist-credentials: false
 
       - name: Check pull request against governance
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          target="$(git rev-parse HEAD)"
-          baseline="$(git rev-parse HEAD^1)"
-          # Validate governance in the pull request result before checking the base.
-          pakemin check --baseline="$target" --target="$target" >/dev/null
-          git checkout --quiet --detach "$baseline"
-          pakemin check --baseline="$baseline" --target="$target"
+          if [ "$(git rev-parse HEAD^2)" != "$PR_HEAD" ]; then
+            echo "Pull request head does not match merge commit parent" >&2
+            exit 4
+          fi
+          pakemin check --baseline=HEAD^1 --target=HEAD
 ```
 
-This recipe requires the default `pull_request` checkout, where `HEAD` is the pull request merge commit and `HEAD^1` is the current base. Save both commit IDs before checking out the base because Pakemin reads governance from the checked-out files, not from either comparison commit. On an ordinary branch commit, `HEAD^1` checks only the last commit and can miss earlier violations. Do not use a merge-base as the CI baseline: an older starting point can bring older rules. Keep `fetch-depth: 2` so both commits are available.
+The baseline is `HEAD^1`, the platform merge commit's base parent. Pakemin reads rules from that commit and diffs it against the merge target. On an ordinary branch commit, `HEAD^1` covers only the latest commit and can miss earlier violations. A shallow clone that lacks required history can exit `4`. Never compute a merge-base for CI; merge-base advice is for local diagnosis only. Require branches to be up to date before merging.
 
-| Exit | Meaning | Job result |
-| --- | --- | --- |
-| `0` | `pass` | Passes |
-| `1` | `fail`: a rule was violated | Fails |
-| `2` | `requires-review`: a person must decide | Fails by default |
-| `3` | Governance configuration is missing or invalid | Fails |
-| `4` | Runtime error, such as a revision that does not resolve | Fails |
+The first pull request adding `.ai/pakemin.yaml` exits `3` with `manifest-not-in-baseline`. A maintainer must review and merge the manifest before making Pakemin required. Open pull requests need a new event after that merge because reruns use the original merge commit. If the check is already required, an administrator must bypass it once to add the first manifest, repair an invalid baseline, or remove Pakemin; record the reason and restore protection.
 
-Approving the pull request does not change exit `2`: a rerun returns the same result. **Optional exit `2` warning variant:** if you use `changed-path-requires-review` rules and enforce approval through code owners, replace the last step with this one to report exit `2` as a warning. Every other non-zero exit still fails the job.
+Committed rules apply to subsequent changes. The target governance is validated but does not govern its own change. Notices do not change the outcome or exit code. Exit `3` also covers unstaged governance files in a working-tree check. Exit `4` includes invalid comparisons and runtime problems such as a missing path or unreadable governance file.
+
+By default, exit `2` (`requires-review`) fails the job. If Code Owner review is enforced for the matching paths, replace the check step's `run` body with this variant:
 
 ```yaml
-      - name: Check pull request against governance
         run: |
-          target="$(git rev-parse HEAD)"
-          baseline="$(git rev-parse HEAD^1)"
-          # Validate governance in the pull request result before checking the base.
-          pakemin check --baseline="$target" --target="$target" >/dev/null
-          git checkout --quiet --detach "$baseline"
+          if [ "$(git rev-parse HEAD^2)" != "$PR_HEAD" ]; then
+            echo "Pull request head does not match merge commit parent" >&2
+            exit 4
+          fi
           code=0
-          pakemin check --baseline="$baseline" --target="$target" || code=$?
+          pakemin check --baseline=HEAD^1 --target=HEAD || code=$?
           if [ "$code" -eq 2 ]; then
             echo "::warning title=Pakemin::Human review required. See the report in this log."
             exit 0
@@ -69,15 +64,28 @@ Approving the pull request does not change exit `2`: a rerun returns the same re
           exit "$code"
 ```
 
-## Limits of `check`
+Example review rule:
 
-`pakemin check` reads Git diffs, so `--working-tree` does not see untracked files; stage new files with `git add` first. The check reads rules from the checked-out base files in this workflow. A pull request can change rules for the next pull request, and can edit this workflow; require human review for governance and workflow changes. This recipe applies only to the default `pull_request` merge checkout; do not use its `HEAD^1` instruction on an ordinary branch commit.
+```yaml
+rules:
+  - id: repository.governance-change-requires-review
+    type: changed-path-requires-review
+    scope: repository
+    paths:
+      - ".ai/pakemin.yaml"
+      - ".ai/governance/**"
+```
+
+Add every include path outside `.ai/governance/`, plus any symlink used to reach the manifest or include and each symlink destination. Update the rule when those paths move. `.ai/**` also matches `.ai/memory/active.md`, causing routine memory edits to require review. The listed narrow paths require human review only for those paths.
 
 ```text
 # .github/CODEOWNERS
-/.ai/                 @your-org/maintainers
-/.github/workflows/   @your-org/maintainers
-/.github/CODEOWNERS   @your-org/maintainers
+/.ai/pakemin.yaml      @your-org/maintainers
+/.ai/governance/       @your-org/maintainers
+/.github/workflows/    @your-org/maintainers
+/.github/CODEOWNERS    @your-org/maintainers
 ```
 
-`CODEOWNERS` alone only requests a review. In the branch protection rule or ruleset for your default branch, require a pull request, **require review from Code Owners**, dismiss stale approvals when new commits are pushed, and make `Pakemin check` a required status check. Code owners need write access to the repository, and authors cannot approve their own pull requests.
+`CODEOWNERS` only requests review. Require Code Owner review, dismiss stale approvals, require the `Pakemin check` status, and require branches to be up to date in branch protection or a ruleset. Code owners need write access, and authors cannot approve their own pull requests. Protect the workflow and `CODEOWNERS` files too.
+
+Exit `2` remains a review outcome; approving does not change a rerun's result. See [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0) for migration details.
