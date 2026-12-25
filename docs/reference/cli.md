@@ -68,19 +68,44 @@ Use `--links-only` when validating documentation that is not itself a Pakemin-co
 Use `--adapters` to require the primary default adapter and verify that it points to `.ai/README.md`. Existing optional compatibility adapters are also checked when present.
 
 ```text
-pakemin check [path] [--baseline=<revision>] [--target=<revision>] [--working-tree]
+pakemin check [path] --baseline=<revision> (--target=<revision> | --working-tree)
 ```
 
-Verifies a Git change set against repository governance and prints a deterministic Verification Contract v0 report. `--baseline` is required. Choose exactly one target form:
+Verifies a Git change set against repository governance and prints a deterministic [Verification Contract v1](../architecture/verification-contract-v1.md) report. `--baseline` is required. Choose exactly one target form:
 
-- `--target=<revision>` compares the baseline commit directly with the target commit and sets `reproducible: true`. Governance is loaded from the files in the checked-out working tree; it is not loaded from the baseline or target commit. Pakemin does not calculate a merge-base. For local checks on a branch that may be behind, pass the output of `git merge-base <base> <target>` as the baseline. For CI, follow the [CI guide](../getting-started/ci.md).
-- `--working-tree` compares the baseline commit to the current working tree and sets `reproducible: false`.
+- `--target=<revision>` compares two commits and sets `reproducible: true`. The report does not depend on what is checked out or uncommitted.
+- `--working-tree` compares the baseline with the current working tree and sets `reproducible: false`.
 
-Supplying both target forms, or neither, is a runtime `invalid-comparison` error. Unknown options and extra arguments are rejected with the same `invalid-comparison` error instead of being silently ignored; use the `=` form for option values, for example `--baseline=main`. There are no silent defaults: Pakemin never infers a baseline or an unverifiable target. Untracked files are not collected because v0 change sets are Git diff results.
+Supplying both target forms, or neither, is a runtime `invalid-comparison` error. Unknown options and extra arguments are rejected with the same error instead of being silently ignored; use the `=` form for option values, for example `--baseline=main`. There are no silent defaults.
 
-A submodule is one changed path; Pakemin does not list the files inside it. An added, removed, or updated submodule is always listed, even if `.gitmodules` or Git configuration tells Git to ignore it. With `--working-tree`, uncommitted edits to tracked files inside a submodule also mark it as modified, while untracked files inside it do not.
+**Where rules come from.** `check` reads `.ai/pakemin.yaml` and its includes from the baseline commit, for both target forms. A rule change therefore applies to changes that start from a baseline containing it, not to the change that makes it. The target's governance is validated, and an invalid or missing manifest there exits `3`. See the [tutorial](../getting-started/tutorial.md) for trying new rules locally.
 
-On a governance outcome, `check` prints the report as JSON on stdout and exits `0` for `pass`, `1` for `fail`, or `2` for `requires-review`. On a configuration or runtime failure it prints a diagnostic envelope as JSON on stderr and exits `3` or `4`; no report is printed. Reports keep `verificationMode: "repository"` and never claim task-authority compliance.
+**Which baseline is accepted.** The baseline must be an ancestor of the target, or of `HEAD` with `--working-tree`. Otherwise `check` exits `4`. Pakemin does not calculate a merge base. For a local check of a branch that is behind, pass the output of `git merge-base <base> <target>`. For CI, follow the [CI guide](../getting-started/ci.md) instead.
+
+**First manifest.** When only the target has a manifest, `check` exits `3` with `manifest-not-in-baseline` and also reports errors in the new manifest. A maintainer reviews and merges it first.
+
+**Untracked files.** New files are not evaluated until they are staged with `git add`. A manifest, include, or governance symlink that is not in the Git index stops a `--working-tree` check with `governance-file-untracked` and exit `3`.
+
+**Submodules.** A submodule is one changed path; Pakemin does not list the files inside it. An added, removed, or updated submodule is always listed, even if `.gitmodules` or Git configuration tells Git to ignore it. With `--working-tree`, uncommitted edits to tracked files inside a submodule also mark it as modified, while untracked files inside it do not.
+
+**Local limits.** With `--working-tree`, files marked `assume-unchanged` or `skip-worktree` in Git can hide edits. A comparison of two commits is not affected.
+
+| Exit | Meaning | Output |
+| --- | --- | --- |
+| `0` | `pass` | JSON report on stdout |
+| `1` | `fail`: a rule was violated | JSON report on stdout |
+| `2` | `requires-review`: a person must decide | JSON report on stdout |
+| `3` | Governance in the baseline or target is missing or invalid | JSON errors on stderr |
+| `4` | The check could not run, for example an invalid baseline, a path that does not exist, or an unreadable governance file | JSON errors on stderr |
+
+Reports contain a `notices` list that never changes the outcome or exit code:
+
+| Notice | Meaning |
+| --- | --- |
+| `governance-changed` | The change edits the manifest, an include, or a governance symlink |
+| `untracked-files-ignored` | `--working-tree` found untracked files that were not evaluated |
+
+Each configuration error has a `revision` of `baseline` or `target`, a source location, and a `message` with the next step where one applies. Reports keep `verificationMode: "repository"` and never claim task-authority compliance.
 
 ```text
 pakemin adapters list [path]
