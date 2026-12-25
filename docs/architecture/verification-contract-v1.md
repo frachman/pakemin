@@ -4,7 +4,7 @@
 - Contract version: 1
 - Governance schema version: 0
 - Supersedes: [Verification Contract v0](verification-contract-v0.md)
-- Implementation status: Not implemented yet. Released versions through v0.2.3 emit contract version `"0"`.
+- Implementation status: Implemented by `pakemin check` in v0.3.0. Earlier versions emit contract version `"0"`.
 
 This is the provider-neutral post-flight contract for Verifiable Changes. It is derived from [ADR-0014](../adr/0014-least-change-verification.md), [ADR-0015](../adr/0015-governance-revision-and-comparison-base.md), and [Governance Schema v0](../reference/governance-schema-v0.md). It is not an agent runtime, approval system, static-analysis engine, or LLM judgment layer.
 
@@ -50,7 +50,7 @@ Rules MUST be loaded from the baseline commit. They MUST NOT be loaded from the 
 | Target commit | The target commit | Validation and notices |
 | Working-tree target | Files on disk, subject to [Untracked Governance Files](#untracked-governance-files) | Validation and notices |
 
-Files in a commit are read as stored, without Git filters, line-ending conversion, or text conversion. Governance Schema v0 containment, symlink, and regular-file rules apply inside that commit's tree. A symlink is resolved from its stored target and MUST NOT be followed on disk. Path names are case-sensitive. A submodule is not a directory in the commit, so `.ai` as a submodule is `invalid-governance-root`.
+Files in a commit are read as stored, without Git filters, line-ending conversion, or text conversion. Governance Schema v0 containment, symlink, and regular-file rules apply inside that commit's tree. A symlink is resolved from its stored target and MUST NOT be followed on disk. An absolute symlink target is always outside, for a working-tree target as well, because it names a place on one machine. Path names are case-sensitive. A submodule is not a directory in the commit, so `.ai` as a submodule is `invalid-governance-root`.
 
 Validation covers both revisions and all of the following:
 
@@ -93,7 +93,9 @@ Every path MUST satisfy Governance Schema v0 canonical path rules. A rename crea
 
 Changes sort by first canonical path bytewise (`path`, or `oldPath` for a rename), then by kind in this order: `added`, `modified`, `deleted`, `renamed`, then by `newPath` bytewise. Every path array sorts bytewise by path, then role in this order: `path`, `source`, `destination`.
 
-The change set MUST NOT depend on configuration supplied by the checkout or the local user, including rename detection limits. Rename detection can still differ between Git versions. A submodule is one path, and an added, updated, or removed submodule MUST always be listed.
+The change set MUST NOT depend on configuration supplied by the checkout or the local user, including rename detection limits. Rename detection can still differ between Git versions, and Git attributes in the checkout can affect it. This only decides whether a pair of paths is one rename or a deletion and an addition; both paths are always listed, so it cannot change the outcome. A submodule is one path, and an added, updated, or removed submodule MUST always be listed.
+
+A working-tree target relies on what Git reports for the local checkout. Index flags such as `assume-unchanged` and `skip-worktree`, and file system settings such as `core.fileMode`, can hide local edits there. They do not affect a comparison of two commits.
 
 If Git output exceeds an implementation limit, verification MUST stop with `change-collection-failed`. A change set or notice MUST NOT be shortened, and the message MUST name the limit that was exceeded.
 
@@ -283,7 +285,8 @@ Baseline errors come first, then target errors. Within each revision, ordering f
 
 `message` is deterministic text for people. Tools MUST NOT parse it. It MUST include the revision, document, field when it is not empty, code, and path when there is one. It MUST also say what to do next in these cases:
 
-- **A baseline error other than a missing manifest:** the baseline cannot be repaired by a change without a one-time maintainer bypass.
+- **An error in the baseline's governance:** the baseline cannot be repaired by a change without a one-time maintainer bypass.
+- **`ambiguous-scope-match` for a changed path:** the scopes can be repaired in a separate change that does not touch that path, so no bypass is needed.
 - **`manifest-not-in-baseline`:** a maintainer must review and merge the first manifest before the check can evaluate changes.
 - **`governance-file-untracked`:** stage the file with `git add`, using `--force` if Git ignores it.
 
