@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import { loadGovernance } from "../src/governance/index.js";
+import { commitTree, loadGovernance, loadGovernanceFrom } from "../src/governance/index.js";
 
 const LOAD_TIME_SCHEMA_CODES = [
   "missing-manifest", "invalid-yaml", "multiple-yaml-documents", "invalid-document-shape", "unsupported-format-version", "unknown-top-level-key", "duplicate-mapping-key", "unsupported-yaml-feature", "invalid-include-path", "invalid-governance-root", "manifest-outside-ai", "manifest-not-file", "include-outside-ai", "include-not-file", "include-cycle", "duplicate-include", "missing-include", "invalid-id", "duplicate-scope-id", "duplicate-rule-id", "duplicate-exception-id", "missing-repository-scope", "invalid-repository-scope", "invalid-scope-shape", "unknown-parent-scope", "scope-cycle", "invalid-path-pattern", "unknown-rule-type", "unknown-rule-scope", "invalid-rule-shape", "unknown-exception-rule", "unknown-exception-scope", "invalid-exception-scope", "unsupported-exception-target", "invalid-exception-path", "invalid-exception-shape"
@@ -70,3 +71,23 @@ for (const fixture of CASES) test(`conformance: ${fixture.code}`, () => {
   assert.equal(JSON.stringify(result).includes(root), false);
   assert.equal(JSON.stringify(result).includes("YAMLMap"), false);
 });
+
+for (const fixture of CASES) test(`conformance from a commit: ${fixture.code}`, () => {
+  const root = fixture.arrange(); fixture.mutate?.(root);
+  // Git does not store empty directories.
+  for (const entry of fs.readdirSync(root, { recursive: true, withFileTypes: true })) {
+    const directory = path.join(entry.parentPath ?? entry.path, entry.name);
+    if (entry.isDirectory() && fs.readdirSync(directory).length === 0) fs.writeFileSync(path.join(directory, ".keep"), "");
+  }
+  const fromDisk = loadGovernance(root);
+  git(root, ["init", "-q"]);
+  git(root, ["add", "-A", "--force"]);
+  git(root, ["-c", "user.name=Pakemin Test", "-c", "user.email=pakemin@example.com", "commit", "-qm", "fixture", "--allow-empty"]);
+  fs.rmSync(path.join(root, ".ai"), { recursive: true, force: true });
+  assert.deepEqual(loadGovernanceFrom(commitTree(root, "HEAD")), fromDisk);
+});
+
+function git(cwd, args) {
+  const result = spawnSync("git", args, { cwd, encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+}
