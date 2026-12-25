@@ -115,7 +115,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install Pakemin
-        run: npm install --global --ignore-scripts pakemin@0.2.2
+        run: npm install --global --ignore-scripts pakemin@0.2.3
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -123,10 +123,20 @@ jobs:
           persist-credentials: false
 
       - name: Check pull request against governance
-        run: pakemin check --baseline=HEAD^1 --target=HEAD
+        run: |
+          target="$(git rev-parse HEAD)"
+          baseline="$(git rev-parse HEAD^1)"
+          # Validate governance in the pull request result before checking the base.
+          pakemin check --baseline="$target" --target="$target" >/dev/null
+          git checkout --quiet --detach "$baseline"
+          pakemin check --baseline="$baseline" --target="$target"
 ```
 
-A pull request can loosen `.ai/pakemin.yaml` or edit this workflow and still pass, so require human review for both. By default, exit `2` (`requires-review`) fails the job. See [Run Pakemin in CI](docs/getting-started/ci.md) for exit codes, code owner setup, and an option to report exit `2` as a warning.
+The manifest must already exist in the base branch. The first pull request that adds it will exit with code `3`.
+
+The check uses the base branch rules, so a pull request cannot loosen a rule to pass its own check. Rule changes can still affect later pull requests, and a pull request can also change this workflow. Require human review for both.
+
+By default, exit `2` (`requires-review`) fails the job. See [Run Pakemin in CI](docs/getting-started/ci.md) for exit codes, code owner setup, and an option to report exit `2` as a warning.
 
 ## What Pakemin Creates
 
@@ -196,7 +206,7 @@ Pakemin is not an LLM wrapper, chat application, prompt marketplace, hosted memo
 
 ## Current Status
 
-Current stable: `v0.2.2`.
+Current stable: `v0.2.3`.
 
 The stable release includes project-owned `.ai` scaffolding, thin adapter generation, structural and Markdown-link validation, language presets, and repository governance verification through `pakemin check`. Task-aware verification remains deferred until a task-envelope contract exists. Plugin architecture, shared framework distribution, hosted services, and release automation remain outside the current scope.
 

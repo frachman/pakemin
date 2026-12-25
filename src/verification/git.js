@@ -28,7 +28,9 @@ export function collectChanges(root, baseline, target) {
   const repository = resolveRepository(root);
   if (!repository.ok) return repository;
 
-  const args = ["diff", "--find-renames", "--name-status", "-z", resolved.comparison.baseline];
+  // An explicit submodule option overrides .gitmodules and Git config, which could otherwise hide submodule changes.
+  // "untracked" skips untracked files inside submodules, as for the rest of the working tree.
+  const args = ["diff", "--find-renames", "--ignore-submodules=untracked", "--name-status", "-z", resolved.comparison.baseline];
   if (target !== "working-tree") args.push(resolved.comparison.target);
 
   const diff = git(repository.path, args);

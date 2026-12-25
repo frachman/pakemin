@@ -1,15 +1,11 @@
 # Documentation
 
-This directory contains the vendor-agnostic documentation for Pakemin, an AI Engineering Governance Framework for coding agents. Pakemin keeps project context in one place, points coding agents to it, and checks Git changes against path-based rules.
-
-Current stable: `v0.2.2`.
+Browse Pakemin documentation by topic. New users can start with [Getting started](getting-started/README.md); command behavior is documented in [Reference](reference/README.md).
 
 ## Categories
 
-- [Getting started](getting-started/README.md): introductory material for understanding the project and its philosophy.
-- [Architecture](architecture/README.md): conceptual design of the portable core and vendor adapters.
-- [Reference](reference/README.md): stable reference material such as repository structure.
-- [Development](development/README.md): roadmap and documentation conventions for contributors.
-- [Architecture decision records](adr/README.md): accepted architectural decisions and their consequences.
-
-Start with [getting-started/overview.md](getting-started/overview.md) if you are new to the project.
+- [Getting started](getting-started/README.md): overview, tutorial, and CI setup.
+- [Architecture](architecture/README.md): portable core and adapter design.
+- [Reference](reference/README.md): CLI and stable technical references.
+- [Development](development/README.md): contributor guidance and project planning.
+- [Architecture decision records](adr/README.md): accepted decisions and consequences.
