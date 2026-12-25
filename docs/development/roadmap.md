@@ -309,10 +309,10 @@ Do not add schemas, plugin systems, hosted services, network integrations, or a 
 
 ## Milestone 9: Governance Revision and Comparison Base
 
-Status: Planned
+Status: Completed for v0.3.0
 
-- Read governance from the baseline commit, reject diverged baselines, and report ignored untracked files under Verification Contract v1. Accepted in [ADR-0015](../adr/0015-governance-revision-and-comparison-base.md).
-- Not implemented yet. Release number and date are not decided.
+- `pakemin check` reads governance from the baseline commit, rejects a baseline that is not an ancestor, validates the target's governance, and reports governance changes and ignored untracked files under [Verification Contract v1](../architecture/verification-contract-v1.md). Accepted in [ADR-0015](../adr/0015-governance-revision-and-comparison-base.md).
+- Task-aware verification, merge queue baselines, and exceptions for paths with brackets remain out of scope.
 
 ## Future Milestones: ADR-Gated Scope
 

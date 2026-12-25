@@ -5,12 +5,11 @@ import { ADAPTERS } from "./catalog.js";
 import { coreFiles, presetFiles } from "./content.js";
 import { selectAdapters } from "./adapters.js";
 import { ensureDirectory, exists, isDirectory, resolveTarget, writeFiles } from "./fs-utils.js";
-import { loadGovernance } from "./governance/index.js";
 import { detectLanguages, reportDetection, selectPresets } from "./languages.js";
 import { isFlagSet, parseOptions } from "./options.js";
 import { reportWriteResult, write } from "./output.js";
 import { validateProject } from "./validation.js";
-import { collectChanges, resolveComparison, verifyRepository } from "./verification/index.js";
+import { collectChanges, collectNotices, loadRevisions, resolveComparison, resolveRepository, verifyRepository } from "./verification/index.js";
 import { configurationEnvelope, runtimeEnvelope, runtimeError } from "./verification/changes.js";
 
 export function initCommand(args, io) {
@@ -138,31 +137,38 @@ export function checkCommand(args, io) {
   else if (!workingTree && !options.values.target?.trim()) errors.push(runtimeError("invalid-comparison", "invalid comparison: --target requires a value"));
   if (errors.length) return emitEnvelope(io, runtimeEnvelope(errors));
 
-  if (!exists(root)) {
-    write(io.stderr, `Error: target path does not exist: ${root}\n`);
-    return 1;
+  let result;
+  try {
+    result = verifyChanges(io.cwd, root, options.values.baseline, workingTree ? "working-tree" : options.values.target);
+  } catch (error) {
+    // Exit 1 means a rule was violated, so a failure to verify must not reach the general error handler.
+    result = runtimeEnvelope([runtimeError(error.code === "governance-read-failed" ? error.code : "internal-error", error.message)]);
   }
-
-  if (exists(root) && !isDirectory(root)) {
-    write(io.stderr, `Error: target path exists but is not a directory: ${root}\n`);
-    return 1;
-  }
-
-  const loaded = loadGovernance(root);
-  if (!loaded.ok) return emitEnvelope(io, configurationEnvelope(loaded.errors));
-
-  const target = workingTree ? "working-tree" : options.values.target;
-  const resolved = resolveComparison(root, options.values.baseline, target);
-  if (!resolved.ok) return emitEnvelope(io, runtimeEnvelope(resolved.errors));
-
-  const collected = collectChanges(root, options.values.baseline, target);
-  if (!collected.ok) return emitEnvelope(io, runtimeEnvelope(collected.errors));
-
-  const result = verifyRepository(loaded.governance, resolved.comparison, collected.changes);
   if (!result.ok) return emitEnvelope(io, result);
 
   write(io.stdout, `${JSON.stringify(result.report, null, 2)}\n`);
   return { pass: 0, fail: 1, "requires-review": 2 }[result.report.outcome];
+}
+
+function verifyChanges(cwd, root, baseline, target) {
+  const repository = resolveRepository(root, cwd);
+  if (!repository.ok) return runtimeEnvelope(repository.errors);
+
+  const resolved = resolveComparison(repository.path, baseline, target);
+  if (!resolved.ok) return runtimeEnvelope(resolved.errors);
+  const { comparison } = resolved;
+
+  const revisions = loadRevisions(root, repository, comparison);
+  if (!revisions.ok) return revisions;
+
+  // Use the resolved commits from here on, so a branch that moves during the check cannot mix revisions.
+  const collected = collectChanges(repository.path, comparison.baseline, comparison.target);
+  if (!collected.ok) return runtimeEnvelope(collected.errors);
+
+  const collectedNotices = collectNotices(repository, comparison, collected.changes, revisions.paths);
+  if (!collectedNotices.ok) return runtimeEnvelope(collectedNotices.errors);
+
+  return verifyRepository(revisions.governance, comparison, collected.changes, collectedNotices.notices);
 }
 
 export function doctorCommand(args, io) {

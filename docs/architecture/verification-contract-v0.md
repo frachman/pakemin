@@ -1,10 +1,10 @@
 # Verification Contract v0
 
-- Status: Normative specification
+- Status: Superseded by [Verification Contract v1](verification-contract-v1.md)
 - Contract version: 0
 - Governance schema version: 0
 - Target release: v0.2.0 (released)
-- Implementation status: Git collection and the maintainer-authorized `pakemin check` command are implemented, alongside the pure repository-level evaluation engine (comparison and change-set validation, resolution integration, rule evaluation, exception application, and evidence/report construction). Task-envelope work remains unimplemented.
+- Implementation status: Implemented in v0.2.0 through v0.2.3 and replaced in v0.3.0. Git collection and the maintainer-authorized `pakemin check` command are implemented, alongside the pure repository-level evaluation engine (comparison and change-set validation, resolution integration, rule evaluation, exception application, and evidence/report construction). Task-envelope work remains unimplemented.
 
 This is the provider-neutral post-flight contract for Verifiable Changes. It is derived from [ADR-0014](../adr/0014-least-change-verification.md) and [Governance Schema v0](../reference/governance-schema-v0.md). It is not an agent runtime, approval system, static-analysis engine, or LLM judgment layer.
 

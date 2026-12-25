@@ -26,6 +26,10 @@ flowchart TD
   D --> E[Development tools]
 ```
 
+## Governance checks
+
+`pakemin check` compares Git changes with path rules in `.ai/pakemin.yaml`. It reads the rules from the baseline commit, so a change cannot loosen a rule to pass its own check. See [Run Pakemin in CI](ci.md) for pull requests and [Verification Contract v1](../architecture/verification-contract-v1.md) for the exact behavior.
+
 ## Open Questions
 
 - What is the smallest valid Pakemin-compatible project?

@@ -96,7 +96,7 @@ This decision prevents a change from choosing its own rules when the baseline is
 - **Whoever chooses the baseline chooses the rules.** In CI, the baseline must come from the platform, not from the change.
 - **A change can alter how the check runs.** It can edit the workflow, add another job with the same name, or change a local script or action that the workflow calls. These files need separate protection, such as code owner review enforced by branch rules.
 - **A change can replace the CLI.** If the workflow runs Pakemin from the project's dependencies, the change can alter the version or the program. CI must pin the CLI version outside the project and install it before checking out the change, as the documented workflow does.
-- **Two changes can do what one cannot.** One merged change can loosen a rule and the next can rely on it. Required code owner review of `.ai/` and the workflow files is the actual gate; the `governance-changed` notice is not, and is easy to miss on a passing job. The documented example manifest should include a `changed-path-requires-review` rule for `.ai/**`.
+- **Two changes can do what one cannot.** One merged change can loosen a rule and the next can rely on it. Required code owner review of `.ai/` and the workflow files is the actual gate; the `governance-changed` notice is not, and is easy to miss on a passing job. The documented example rule should use `changed-path-requires-review` for `.ai/pakemin.yaml` and `.ai/governance/**`. A pattern for all of `.ai/` would also require review for routine updates to project memory. Governance files stored elsewhere must be added to the rule.
 - **A local result is advice.** A local user controls the repository, the baseline, and the CLI.
 
 ## Consequences

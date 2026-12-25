@@ -1,37 +1,58 @@
-import fs from "node:fs";
-import path from "node:path";
 import { compare, diagnostic, sortDiagnostics } from "./diagnostics.js";
-import { isContained, repositoryPath, validateIncludePath } from "./paths.js";
+import { validateIncludePath } from "./paths.js";
+import { diskTree } from "./source-tree.js";
 import { parseYaml, pointer } from "./yaml.js";
 
+const ENTRY_DOCUMENT = ".ai/pakemin.yaml";
+
 export function loadGovernanceSources(root) {
-  let repositoryRoot;
-  try { repositoryRoot = fs.realpathSync(root); } catch (cause) { throw internalError(cause); }
-  const entryDocument = ".ai/pakemin.yaml";
-  const ai = resolveDirectory(path.join(repositoryRoot, ".ai"), repositoryRoot);
-  if (!ai.ok) return failure([diagnostic(ai.code, entryDocument)]);
-  const manifest = resolveFile(path.join(ai.path, "pakemin.yaml"), ai.path, "missing-manifest", "manifest-outside-ai", "manifest-not-file");
-  if (!manifest.ok) return failure([diagnostic(manifest.code, entryDocument)]);
-  const readManifest = readSource(manifest.path, repositoryPath(repositoryRoot, manifest.path), "manifest");
+  return loadSourcesFrom(diskTree(root));
+}
+
+export function loadSourcesFrom(tree) {
+  const root = resolveGovernanceRoot(tree);
+  if (!root.ok) return failure([diagnostic(root.code, ENTRY_DOCUMENT)]);
+
+  const manifest = resolveFile(tree, root.path, "pakemin.yaml", { missing: "missing-manifest", outside: "manifest-outside-ai", notFile: "manifest-not-file", cycle: "manifest-not-file" });
+  if (!manifest.ok) return failure([diagnostic(manifest.code, ENTRY_DOCUMENT)]);
+  const readManifest = readSource(tree, manifest.path, "manifest");
   if (readManifest.errors) return failure(readManifest.errors);
-  const sources = [readManifest.source], seen = new Set([manifest.path]);
+
+  const sources = [readManifest.source];
+  const seen = new Set([manifest.path]);
   const includes = readManifest.source.value.includes;
-  if (includes !== undefined && !Array.isArray(includes)) return failure([diagnostic("invalid-include-path", entryDocument, "/includes")]);
-  for (let index = 0; index < (includes || []).length; index += 1) {
-    const include = includes[index], field = pointer("/includes", index);
-    if (!validateIncludePath(include)) return failure([diagnostic("invalid-include-path", entryDocument, field)]);
-    const loaded = resolveFile(path.join(ai.path, ...include.split("/")), ai.path, "missing-include", "include-outside-ai", "include-not-file", "include-cycle");
-    if (!loaded.ok) return failure([diagnostic(loaded.code, entryDocument, field)]);
-    if (seen.has(loaded.path)) return failure([diagnostic("duplicate-include", entryDocument, field)]);
+  if (includes !== undefined && !Array.isArray(includes)) return failure([diagnostic("invalid-include-path", ENTRY_DOCUMENT, "/includes")]);
+  for (const [index, include] of (includes || []).entries()) {
+    const field = pointer("/includes", index);
+    if (!validateIncludePath(include)) return failure([diagnostic("invalid-include-path", ENTRY_DOCUMENT, field)]);
+    const loaded = resolveFile(tree, root.path, include, { missing: "missing-include", outside: "include-outside-ai", notFile: "include-not-file", cycle: "include-cycle" });
+    if (!loaded.ok) return failure([diagnostic(loaded.code, ENTRY_DOCUMENT, field)]);
+    if (seen.has(loaded.path)) return failure([diagnostic("duplicate-include", ENTRY_DOCUMENT, field)]);
     seen.add(loaded.path);
-    const fragment = readSource(loaded.path, repositoryPath(repositoryRoot, loaded.path), "fragment");
+    const fragment = readSource(tree, loaded.path, "fragment");
     if (fragment.errors) return failure(fragment.errors);
     sources.push(fragment.source);
   }
   return { ok: true, sources: sources.sort((left, right) => compare(left.document, right.document)) };
 }
-function readSource(file, document, kind) { let bytes; try { bytes = fs.readFileSync(file); } catch (cause) { throw internalError(cause); } const parsed = parseYaml(bytes, document); return parsed.errors ? parsed : { source: { document, kind, value: parsed.value } }; }
-function resolveDirectory(entry, root) { try { const resolved = fs.realpathSync(entry); return fs.statSync(resolved).isDirectory() && isContained(root, resolved) ? { ok: true, path: resolved } : { ok: false, code: "invalid-governance-root" }; } catch (cause) { if (cause.code === "ENOENT") { try { fs.lstatSync(entry); return { ok: false, code: "invalid-governance-root" }; } catch (entryCause) { if (entryCause.code === "ENOENT") return { ok: false, code: "missing-manifest" }; throw internalError(entryCause); } } if (cause.code === "ELOOP") return { ok: false, code: "invalid-governance-root" }; throw internalError(cause); } }
-function resolveFile(entry, container, missing, outside, notFile, cycle = notFile) { try { const resolved = fs.realpathSync(entry); if (!isContained(container, resolved)) return { ok: false, code: outside }; return fs.statSync(resolved).isFile() ? { ok: true, path: resolved } : { ok: false, code: notFile }; } catch (cause) { if (cause.code === "ENOENT") return { ok: false, code: missing }; if (cause.code === "ELOOP") return { ok: false, code: cycle }; throw internalError(cause); } }
+
+function resolveGovernanceRoot(tree) {
+  const { status, path } = tree.resolve(".ai");
+  if (status === "directory") return { ok: true, path };
+  // A broken .ai symlink exists but is unusable; only an absent entry means there is no manifest.
+  return { ok: false, code: status === "missing" && !tree.used.has(".ai") ? "missing-manifest" : "invalid-governance-root" };
+}
+
+function resolveFile(tree, directory, file, codes) {
+  const { status, path } = tree.resolve(directory ? `${directory}/${file}` : file);
+  if (status === "missing" || status === "cycle" || status === "outside") return { ok: false, code: codes[status] };
+  if (directory && path !== directory && !path.startsWith(`${directory}/`)) return { ok: false, code: codes.outside };
+  return status === "file" ? { ok: true, path } : { ok: false, code: codes.notFile };
+}
+
+function readSource(tree, document, kind) {
+  const parsed = parseYaml(tree.read(document), document);
+  return parsed.errors ? parsed : { source: { document, kind, value: parsed.value } };
+}
+
 function failure(errors) { return { ok: false, errors: sortDiagnostics(errors) }; }
-function internalError(cause) { const error = new Error("governance source loading failed", { cause }); error.code = "internal-error"; return error; }

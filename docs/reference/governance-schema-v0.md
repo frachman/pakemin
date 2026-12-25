@@ -19,6 +19,8 @@ The required entry point is `.ai/pakemin.yaml`. It MUST be valid UTF-8 YAML cont
 
 Missing entry points, multiple documents, and unsupported format versions are configuration errors when governance verification is requested.
 
+`pakemin check` reads governance from Git commits: rules come from the baseline commit, and the target is only validated. [Verification Contract v1](../architecture/verification-contract-v1.md#governance-revisions) defines which revision is used. The rules below apply inside a commit's tree in the same way as on disk. An absolute symlink target is always outside.
+
 Before locating governance files, an implementation MUST canonicalize the supplied repository root, resolve its `.ai` entry, and require the `.ai` canonical target to be a directory within the canonical repository root. It then resolves `.ai/pakemin.yaml` against that directory and requires its canonical target to remain inside canonical `.ai` and be a regular file. `.ai` MAY be a symlink only when its target remains inside repository root; the manifest MAY be a symlink only when its target remains inside `.ai` and is regular. A cycle, unresolved `.ai`, non-directory `.ai`, or escaping `.ai` is `invalid-governance-root`; an escaping manifest is `manifest-outside-ai`; an existing non-regular manifest is `manifest-not-file`. A missing manifest entry, including a broken final manifest link, is `missing-manifest`. Implementations MUST NOT read bytes before containment and regular-file checks succeed.
 
 The document root MUST be a mapping. The only top-level keys are `formatVersion`, `includes`, `scopes`, `rules`, and `exceptions`. `formatVersion` is required; the collections default to empty when absent. Unknown keys, duplicate mapping keys, YAML tags, executable constructors, anchors, and aliases are configuration errors. Comments have no semantic effect. Implementations MUST preserve scalar types and MUST NOT coerce numeric or boolean values into identifiers.
@@ -47,7 +49,7 @@ Resolve an include relative to the physical `.ai/` directory, then normalize and
 
 ### Repository-Local Eligibility
 
-A valid governance source MUST be repository-local and under `.ai/`. The intended contributor contract is version-controlled, but local authoring tools MAY validate new or modified governance files before commit. CI and reproducible revision checks evaluate files present in the checked-out revision. Repository-level verification MUST NOT load hidden governance from outside the repository.
+A valid governance source MUST be repository-local and under `.ai/`. The intended contributor contract is version-controlled, but local authoring tools MAY validate new or modified governance files before commit. Verification evaluates the rules in the baseline commit, whatever is checked out. Repository-level verification MUST NOT load hidden governance from outside the repository.
 
 ## Identifiers
 
@@ -253,6 +255,8 @@ Every configuration error reports the stable code below, its source document, an
 
 `includes` not being a list, or an include entry not being a string, is `invalid-include-path`. A non-list `rules` value or non-mapping rule entry is `invalid-rule-shape`; a non-list `exceptions` value or non-mapping exception entry is `invalid-exception-shape`. Invalid collections and entries stop descendant validation for that value.
 
+Verification adds two configuration codes that are not schema errors, `manifest-not-in-baseline` and `governance-file-untracked`. They are defined in [Verification Contract v1](../architecture/verification-contract-v1.md#configuration-errors).
+
 ## Complete Examples
 
 ### Minimal repository
@@ -453,4 +457,4 @@ Result: destination is excepted for that rule; source remains independently eval
 
 ## Conformance
 
-An implementation conforms only if it accepts every valid normative example, rejects every invalid normative example, resolves scopes and rules deterministically, preserves source provenance, rejects unknown rule types and fields, never evaluates natural language to determine governance, loads governance only from repository-local sources under `.ai/`, supports local pre-commit authoring and checked-out-revision CI, requires no organization governance, executes no configuration content, and never silently ignores invalid enforceable configuration.
+An implementation conforms only if it accepts every valid normative example, rejects every invalid normative example, resolves scopes and rules deterministically, preserves source provenance, rejects unknown rule types and fields, never evaluates natural language to determine governance, loads governance only from repository-local sources under `.ai/`, supports loading sources from a commit and from the local working tree, requires no organization governance, executes no configuration content, and never silently ignores invalid enforceable configuration.

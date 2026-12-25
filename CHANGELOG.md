@@ -5,6 +5,41 @@ All notable changes to Pakemin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-25
+
+`pakemin check` now takes its rules from the baseline commit, so a change cannot loosen a rule to pass its own check. This changes results and output for some users; read the upgrade notes before updating CI.
+
+### Changed
+
+- **Breaking:** `check` reads `.ai/pakemin.yaml` and its includes from the baseline commit, for both `--target` and `--working-tree`. The target's governance is validated and exits `3` if it is missing or invalid, but its rules apply only from the next baseline. A report for two commits no longer depends on what is checked out.
+- **Breaking:** the baseline must be an ancestor of the target, or of `HEAD` with `--working-tree`. Other baselines exit `4` with guidance instead of mixing in unrelated changes.
+- **Breaking:** a manifest that exists only in the target exits `3` with `manifest-not-in-baseline`. A maintainer reviews and merges the first manifest.
+- **Breaking:** with `--working-tree`, governance files that are not in the Git index exit `3` with `governance-file-untracked`.
+- **Breaking:** reports and errors use `contractVersion: "1"`. Reports have a required `notices` list, and configuration errors have `revision` and `message`. See [Verification Contract v1](docs/architecture/verification-contract-v1.md).
+- **Breaking:** a path that does not exist, a path that is not a directory, and an unreadable governance file exit `4` with a JSON error. They exited `1` with plain text, which looked like a rule violation.
+- An absolute symlink in `.ai/` is rejected even when it points inside the repository, because it cannot work in another checkout.
+
+### Added
+
+- `governance-changed` notice when a change edits governance files, and `untracked-files-ignored` notice when `--working-tree` skips untracked files. Notices never change the outcome or exit code.
+- An exception outside its scope is reported in the change that adds it. Before, it stopped every later check.
+
+### Fixed
+
+- `pakemin check <subfolder>` no longer follows a symlink inside the repository or enters a submodule to find its rules. In 0.2.0 through 0.2.3, a change could replace the subfolder, or a folder above it, with a symlink or submodule that has looser rules, so `check` could report `pass`. This affects both `--target` and `--working-tree`; checks of the repository root are not affected. Such a path now exits `4`, also when a symlink outside the repository leads to it. If your repository uses a symlink as the path to verify, use the real folder instead.
+- Local Git attributes and user or system Git configuration no longer affect how the changes between two commits are listed.
+- A manifest that is a symlink inside `.ai/`, or an `.ai` directory that is a symlink inside the repository, now works in `check`. The schema allowed both, but `check` stopped with an internal error.
+- `diff.renameLimit`, Git replacement objects, and grafts no longer affect results.
+- Large Git output no longer fails at 1 MiB. Above 64 MiB, `check` exits `4` and names the limit; it never reports a partial list.
+
+### Upgrade notes
+
+1. Before updating CI, run the new version on the latest commit of your default branch: `pakemin check --baseline=HEAD --target=HEAD`. Exit `0` means the commit can serve as a baseline. Exit `3` lists what to repair, such as an include that was never committed, a path with different letter case, or a manifest stored in Git LFS or a submodule.
+2. Repair those problems while the check is not required. If a required check already stops on an invalid baseline, the repair also exits `3`: a maintainer must review it, bypass the check once, record why, and restore the protection.
+3. The v0.2.3 GitHub Actions workflow keeps working with the new version. The [CI guide](docs/getting-started/ci.md) has a shorter one that also verifies the merge commit. If you keep the old one, set the `pull_request` types to `[opened, synchronize, reopened, edited]`. Otherwise a pass stays valid after the pull request moves to a base branch with stricter rules.
+4. If you used the tip of a branch as a local baseline, use the output of `git merge-base` instead. Do not do this in CI.
+5. Update tools that require `contractVersion: "0"`, the exact v0 fields, or exit `1` for a missing path.
+
 ## [0.2.3] - 2026-12-25
 
 ### Fixed
