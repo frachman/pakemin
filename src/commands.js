@@ -137,12 +137,9 @@ export function checkCommand(args, io) {
   else if (!workingTree && !options.values.target?.trim()) errors.push(runtimeError("invalid-comparison", "invalid comparison: --target requires a value"));
   if (errors.length) return emitEnvelope(io, runtimeEnvelope(errors));
 
-  if (!exists(root)) return emitEnvelope(io, runtimeEnvelope([runtimeError("invalid-comparison", `path to verify does not exist: ${root}`)]));
-  if (!isDirectory(root)) return emitEnvelope(io, runtimeEnvelope([runtimeError("invalid-comparison", `path to verify is not a directory: ${root}`)]));
-
   let result;
   try {
-    result = verifyChanges(root, options.values.baseline, workingTree ? "working-tree" : options.values.target);
+    result = verifyChanges(io.cwd, root, options.values.baseline, workingTree ? "working-tree" : options.values.target);
   } catch (error) {
     // Exit 1 means a rule was violated, so a failure to verify must not reach the general error handler.
     result = runtimeEnvelope([runtimeError(error.code === "governance-read-failed" ? error.code : "internal-error", error.message)]);
@@ -153,19 +150,19 @@ export function checkCommand(args, io) {
   return { pass: 0, fail: 1, "requires-review": 2 }[result.report.outcome];
 }
 
-function verifyChanges(root, baseline, target) {
-  const resolved = resolveComparison(root, baseline, target);
+function verifyChanges(cwd, root, baseline, target) {
+  const repository = resolveRepository(root, cwd);
+  if (!repository.ok) return runtimeEnvelope(repository.errors);
+
+  const resolved = resolveComparison(repository.path, baseline, target);
   if (!resolved.ok) return runtimeEnvelope(resolved.errors);
   const { comparison } = resolved;
-
-  const repository = resolveRepository(root);
-  if (!repository.ok) return runtimeEnvelope(repository.errors);
 
   const revisions = loadRevisions(root, repository, comparison);
   if (!revisions.ok) return revisions;
 
   // Use the resolved commits from here on, so a branch that moves during the check cannot mix revisions.
-  const collected = collectChanges(root, comparison.baseline, comparison.target);
+  const collected = collectChanges(repository.path, comparison.baseline, comparison.target);
   if (!collected.ok) return runtimeEnvelope(collected.errors);
 
   const collectedNotices = collectNotices(repository, comparison, collected.changes, revisions.paths);

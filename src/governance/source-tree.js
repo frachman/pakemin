@@ -43,13 +43,15 @@ export function commitTree(repository, commit, prefix = "") {
   const root = find(`${commit}^{tree}`, prefix ? prefix.split("/") : []);
   const lookup = (parts) => root.type === "directory" ? find(root.oid, parts) : { type: "missing" };
   const read = (parts) => readBlob(repository, lookup(parts).oid);
-  return sourceTree({
+  const tree = sourceTree({
     lookup(parts) {
       const entry = lookup(parts);
       return entry.type === "symlink" ? { type: "symlink", target: () => read(parts).toString("utf8") } : entry;
     },
     read
   });
+  // The type of an entry named from the top of the commit, without following symlinks.
+  return { ...tree, entryType: (parts) => find(`${commit}^{tree}`, parts).type };
 }
 
 function sourceTree({ lookup, read }) {
@@ -108,6 +110,7 @@ function listTree(repository, oid) {
 function typeOf(mode) {
   if (mode === "040000") return "directory";
   if (mode === "120000") return "symlink";
+  if (mode === "160000") return "submodule";
   return mode.startsWith("100") ? "file" : "other";
 }
 

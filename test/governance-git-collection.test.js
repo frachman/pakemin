@@ -3,10 +3,11 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import test from "node:test";
 
 import { classifyInputs } from "../src/verification/changes.js";
-import { collectChanges, resolveComparison } from "../src/verification/index.js";
+import { collectChanges, resolveComparison, resolveRepository } from "../src/verification/index.js";
 
 const IDENTITY = {
   GIT_AUTHOR_NAME: "Pakemin Test",
@@ -92,17 +93,17 @@ test("reports a non-resolving revision as invalid-comparison", () => {
 
 test("reports a path outside any git work tree as change-collection-failed", () => {
   const outside = temporary("pakemin-outside-");
-  const result = collectChanges(outside, "HEAD", "HEAD");
+  const result = resolveRepository(outside);
   assert.equal(result.ok, false);
   assert.deepEqual(result.errors.map((error) => error.code), ["change-collection-failed"]);
 });
 
 test("reports a corrupt git environment as change-collection-failed", () => {
-  const { root, baseline, target } = baseRepository();
+  const { root } = baseRepository();
   const previous = process.env.GIT_DIR;
   process.env.GIT_DIR = path.join(temporary("pakemin-gitdir-"), "missing");
   try {
-    const result = collectChanges(root, baseline, target);
+    const result = resolveRepository(root);
     assert.equal(result.ok, false);
     assert.deepEqual(result.errors.map((error) => error.code), ["change-collection-failed"]);
   } finally {
@@ -152,7 +153,7 @@ test("a diverged baseline is rejected with local and CI guidance", () => {
   assert.equal(errors[0].code, "invalid-comparison");
   assert.match(errors[0].message, new RegExp(`^baseline ${ahead} is not an ancestor of target ${branch}\\.`));
   assert.match(errors[0].message, new RegExp(`For a local check, use the output of: git merge-base ${ahead} ${branch}\\.`));
-  assert.match(errors[0].message, /In CI, follow docs\/getting-started\/ci\.md instead\./);
+  assert.match(errors[0].message, /In CI, follow https:\/\/github\.com\/frachman\/pakemin\/blob\/master\/docs\/getting-started\/ci\.md instead\./);
   assert.doesNotMatch(errors[0].message, /shallow/);
   assert.equal(resolveComparison(root, fork, branch).ok, true);
 });
@@ -213,4 +214,58 @@ test("Git rename settings do not change the change set", () => {
     assert.deepEqual(collectChanges(root, "HEAD^", "HEAD"), expected, `${key}=${value}`);
     git(root, ["config", "--unset", key], IDENTITY);
   }
+});
+
+const LINES = Array.from({ length: 40 }, (_, index) => `line ${index}\n`);
+
+// Git ignores the line endings when it scores this rename, unless an attribute marks the files as binary.
+function renameWithLineEndings(root) {
+  write(root, "a.txt", LINES.join("").replaceAll("\n", "\r\n"));
+  git(root, ["add", "-A"], IDENTITY);
+  git(root, ["commit", "-qm", "base"], IDENTITY);
+  fs.rmSync(path.join(root, "a.txt"));
+  write(root, "b.txt", LINES.join(""));
+  git(root, ["add", "-A"], IDENTITY);
+  git(root, ["commit", "-qm", "rename"], IDENTITY);
+}
+
+const RENAMED = { ok: true, changes: [{ kind: "renamed", oldPath: "a.txt", newPath: "b.txt" }] };
+
+test("local Git attributes do not change the change set for two commits", () => {
+  const attributes = "* -diff\n";
+  const elsewhere = path.join(temporary("pakemin-attributes-"), "attributes");
+  fs.writeFileSync(elsewhere, attributes);
+  const sources = {
+    "no attributes": () => {},
+    ".gitattributes": (root) => write(root, ".gitattributes", attributes),
+    "staged .gitattributes": (root) => { write(root, ".gitattributes", attributes); git(root, ["add", ".gitattributes"], IDENTITY); fs.rmSync(path.join(root, ".gitattributes")); },
+    "info/attributes": (root) => write(root, ".git/info/attributes", attributes),
+    "core.attributesFile": (root) => git(root, ["config", "core.attributesFile", elsewhere], IDENTITY)
+  };
+  for (const [name, apply] of Object.entries(sources)) {
+    const root = temporary("pakemin-attributes-");
+    git(root, ["init", "-q"], IDENTITY);
+    renameWithLineEndings(root);
+    apply(root);
+    assert.deepEqual(collectChanges(root, "HEAD^", "HEAD"), RENAMED, name);
+  }
+});
+
+test("two commits can be compared in linked worktrees, partial clones, and SHA-256 repositories", () => {
+  const root = temporary("pakemin-layouts-");
+  git(root, ["init", "-q"], IDENTITY);
+  renameWithLineEndings(root);
+  const parent = temporary("pakemin-layouts-");
+
+  git(root, ["worktree", "add", "-q", "--detach", path.join(parent, "linked")], IDENTITY);
+  assert.deepEqual(collectChanges(path.join(parent, "linked"), "HEAD^", "HEAD"), RENAMED);
+
+  git(root, ["config", "uploadpack.allowFilter", "true"], IDENTITY);
+  git(parent, ["clone", "-q", "--no-checkout", "--filter=blob:none", pathToFileURL(root).href, "partial"], IDENTITY);
+  assert.deepEqual(collectChanges(path.join(parent, "partial"), "HEAD^", "HEAD"), RENAMED);
+
+  const sha256 = path.join(parent, "sha256");
+  git(parent, ["init", "-q", "--object-format=sha256", sha256], IDENTITY);
+  renameWithLineEndings(sha256);
+  assert.deepEqual(collectChanges(sha256, "HEAD^", "HEAD"), RENAMED);
 });
