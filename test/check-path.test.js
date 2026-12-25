@@ -94,6 +94,52 @@ test("symlinks above the repository root work", (t) => {
   }
 });
 
+// The link is outside the repository, but what it points to can be replaced by a change.
+for (const [name, target] of [["another folder", "loose"], ["a folder through another symlink", "hop"], ["the repository root", "."]]) {
+  test(`a symlink outside the repository cannot be redirected to ${name}`, (t) => {
+    const root = repository(t);
+    write(root, ".ai/pakemin.yaml", LOOSE);
+    fs.symlinkSync("loose", path.join(root, "hop"), "dir");
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "loose root");
+    const baseline = git(root, "rev-parse", "HEAD");
+    git(root, "checkout", "-qb", "change");
+    link(root, target, "app");
+    write(root, "locked/file.txt", "changed\n");
+    git(root, "add", "-A");
+    git(root, "commit", "-qm", "change");
+
+    const outside = temporary(t);
+    const links = {
+      absolute: path.join(root, "app"),
+      relative: path.relative(fs.realpathSync(outside), path.join(fs.realpathSync(root), "app")),
+      chained: "relative",
+      "chained-absolute": path.join(outside, "chained")
+    };
+    for (const [file, destination] of Object.entries(links)) fs.symlinkSync(destination, path.join(outside, file), "dir");
+
+    for (const checkout of ["change", "main"]) {
+      git(root, "checkout", "-q", checkout);
+      for (const file of Object.keys(links)) {
+        for (const cwd of [root, outside, os.tmpdir()]) {
+          const result = run(cwd, path.join(outside, file), `--baseline=${baseline}`, "--target=change");
+          assert.match(errors(result)[0].message, /symlink inside the repository: app\./, `${checkout} ${file} ${cwd}`);
+        }
+      }
+    }
+
+    // The same change before it is committed, and the unchanged folder.
+    git(root, "checkout", "-q", "change");
+    git(root, "reset", "-q", "--soft", baseline);
+    for (const file of Object.keys(links)) {
+      for (const cwd of [root, outside]) assert.match(errors(run(cwd, path.join(outside, file), "--baseline=HEAD", "--working-tree"))[0].message, /symlink inside the repository: app\./, file);
+    }
+    git(root, "reset", "-q", "--hard", "main");
+    write(root, "locked/file.txt", "changed\n");
+    for (const file of Object.keys(links)) assert.equal(run(outside, file, "--baseline=HEAD", "--working-tree").status, 1, file);
+  });
+}
+
 test("a symlink back to the repository root is still a symlink inside the repository", (t) => {
   const root = repository(t);
   link(root, ".", "loop");

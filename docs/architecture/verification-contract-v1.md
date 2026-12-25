@@ -42,7 +42,7 @@ For two commits, the report MUST NOT depend on the checked-out revision, uncommi
 
 ### Verified Root
 
-The verified root is the repository root or a folder below it. The Git root and the verified root's path inside it MUST be determined from the path as written, relative to the directory where the check starts. Symlinks above the Git root MAY be followed. If the starting directory's own repository contains the path, that repository is used.
+The verified root is the repository root or a folder below it. The Git root and the verified root's path inside it MUST be determined from the path as written, relative to the directory where the check starts. Symlinks above the Git root MAY be followed, but only until the path reaches the Git root: a symlink outside the repository can lead to one inside it, and that one is below the Git root. The starting directory itself is the one the operating system reports, after any symlinks. If the starting directory's own repository contains the path, that repository is used.
 
 Verification MUST stop with `invalid-comparison` when any part of the path below the Git root is a symlink or another Git repository, including a submodule. For two commits, this MUST be decided from both commits and not from the files on disk; the path MUST be a directory in at least one of them. For a working-tree target, it is decided from the baseline commit and the files on disk.
 
@@ -101,7 +101,7 @@ Every path MUST satisfy Governance Schema v0 canonical path rules. A rename crea
 
 Changes sort by first canonical path bytewise (`path`, or `oldPath` for a rename), then by kind in this order: `added`, `modified`, `deleted`, `renamed`, then by `newPath` bytewise. Every path array sorts bytewise by path, then role in this order: `path`, `source`, `destination`.
 
-The change set MUST NOT depend on configuration supplied by the checkout or the local user, including rename detection limits. For two commits, it MUST NOT depend on Git attributes either. Rename detection can still differ between Git versions, and Git attributes can affect it for a working-tree target. This only decides whether a pair of paths is one rename or a deletion and an addition; both paths are always listed, so it cannot change the outcome. A submodule is one path, and an added, updated, or removed submodule MUST always be listed.
+The change set MUST NOT depend on configuration supplied by the checkout or the local user, including rename detection limits. For two commits, it MUST NOT depend on Git attributes or on system, user, or repository Git configuration. Rename detection can still differ between Git versions, and Git attributes can affect it for a working-tree target. This only decides whether a pair of paths is one rename or a deletion and an addition; both paths are always listed, so it cannot change the outcome. A submodule is one path, and an added, updated, or removed submodule MUST always be listed.
 
 A working-tree target relies on what Git reports for the local checkout. Index flags such as `assume-unchanged` and `skip-worktree`, and file system settings such as `core.fileMode`, can hide local edits there. They do not affect a comparison of two commits.
 

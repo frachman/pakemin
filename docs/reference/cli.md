@@ -78,7 +78,7 @@ Verifies a Git change set against repository governance and prints a determinist
 
 Supplying both target forms, or neither, is a runtime `invalid-comparison` error. Unknown options and extra arguments are rejected with the same error instead of being silently ignored; use the `=` form for option values, for example `--baseline=main`. There are no silent defaults.
 
-**Which folder is verified.** `[path]` can be a subfolder with its own `.ai/pakemin.yaml`. Pakemin uses the path as written. It exits `4` if the path goes through a symlink inside the repository or into another Git repository, including a submodule. With `--target`, this is decided from the two commits, not from the checkout. Symlinks above the repository root work. To verify a submodule, run the check from inside it.
+**Which folder is verified.** `[path]` can be a subfolder with its own `.ai/pakemin.yaml`. Pakemin uses the path as written. It exits `4` if the path goes through a symlink inside the repository or into another Git repository, including a submodule. With `--target`, this is decided from the two commits, not from the checkout. Symlinks above the repository root work, but the folder they lead to follows the same rule. To verify a submodule, run the check from inside it.
 
 **Where rules come from.** `check` reads `.ai/pakemin.yaml` and its includes from the baseline commit, for both target forms. A rule change therefore applies to changes that start from a baseline containing it, not to the change that makes it. The target's governance is validated, and an invalid or missing manifest there exits `3`. See the [tutorial](../getting-started/tutorial.md) for trying new rules locally.
 
@@ -114,6 +114,7 @@ Each configuration error has a `revision` of `baseline` or `target`, a source lo
 Rules match the paths that Git records as changed. The check does not detect these cases:
 
 - **Symlinked folders and submodules.** Changing a symlink or submodule lists only its own path, not the files reached through it. If `vendor` is a submodule, a rule for `vendor/src/**` does not see an update. Write a rule for `vendor` itself.
+- **The folder you start in.** The shell follows symlinks and enters submodules before Pakemin starts, so `cd app && pakemin check` verifies whatever `app` is in the checkout. To detect a replaced folder, start at the repository root and run `pakemin check app`.
 - **Letter case.** Patterns are case-sensitive. `Locked/a.txt` does not match `locked/**`, although both are the same file on many macOS and Windows systems.
 - **Deleted or moved tests.** A rule that requires a change under `test/**` is also satisfied by deleting or moving a file there.
 

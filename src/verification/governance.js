@@ -1,3 +1,5 @@
+import path from "node:path";
+
 import { git, limitMessage } from "../git.js";
 import { diagnostic, sortDiagnostics } from "../governance/diagnostics.js";
 import { commitTree, diskTree, loadGovernanceFrom, resolveGovernancePaths } from "../governance/index.js";
@@ -10,7 +12,7 @@ const MANIFEST = ".ai/pakemin.yaml";
 export function loadRevisions(root, repository, comparison) {
   const baselineTree = commitTree(repository.path, comparison.baseline, repository.prefix);
   const workingTree = comparison.target === "working-tree";
-  const targetTree = workingTree ? diskTree(root) : commitTree(repository.path, comparison.target, repository.prefix);
+  const targetTree = workingTree ? diskTree(path.join(repository.path, repository.prefix)) : commitTree(repository.path, comparison.target, repository.prefix);
 
   const rootError = checkRoot(root, repository, workingTree ? [baselineTree] : [baselineTree, targetTree], workingTree);
   if (rootError) return runtimeEnvelope([rootError]);

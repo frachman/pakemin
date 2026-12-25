@@ -36,24 +36,33 @@ export function collectChanges(repository, baseline, target) {
 
   const diff = workingTree ? git(repository, args) : diffCommits(repository, args);
   if (diff.limitExceeded) return { ok: false, errors: [runtimeError("change-collection-failed", limitMessage("git diff"))] };
-  if (!diff.ok) return { ok: false, errors: [runtimeError("change-collection-failed", `git diff failed for ${baseline}..${target}`)] };
+  if (!diff.ok) return { ok: false, errors: [runtimeError("change-collection-failed", diff.message ?? `git diff failed for ${baseline}..${target}`)] };
 
   return parseNameStatus(diff.stdout);
 }
 
-// Compares two commits in an empty Git directory that shares only the objects. Attributes, the index, and repository
-// configuration can change rename detection, and in the real repository they come from the checkout or the local user.
+// Compares two commits in an empty Git directory that shares only the objects. Attributes, the index, and configuration can
+// change the result, and in the real repository they come from the checkout or the local user.
 function diffCommits(repository, args) {
   const objects = git(repository, ["rev-parse", "--git-path", "objects"]);
   if (!objects.ok) return objects;
 
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pakemin-diff-"));
+  let directory;
   try {
+    directory = fs.mkdtempSync(path.join(os.tmpdir(), "pakemin-diff-"));
     fs.mkdirSync(path.join(directory, "refs"));
     fs.writeFileSync(path.join(directory, "HEAD"), "ref: refs/heads/none\n");
     const sha256 = args.at(-1).length === 64;
     fs.writeFileSync(path.join(directory, "config"), `[core]\n\trepositoryformatversion = ${sha256 ? 1 : 0}\n\tbare = true\n${sha256 ? "[extensions]\n\tobjectformat = sha256\n" : ""}`);
+    fs.writeFileSync(path.join(directory, "empty"), "");
     const env = {
+      // Git before 2.32 ignores GIT_CONFIG_GLOBAL and looks for the user's configuration in these folders.
+      HOME: directory,
+      XDG_CONFIG_HOME: directory,
+      GIT_CONFIG_GLOBAL: path.join(directory, "empty"),
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_COUNT: undefined,
+      GIT_CONFIG_PARAMETERS: undefined,
       GIT_DIR: directory,
       GIT_OBJECT_DIRECTORY: path.resolve(repository, objects.stdout.replace(/\r?\n$/, "")),
       GIT_ATTR_NOSYSTEM: "1",
@@ -68,8 +77,11 @@ function diffCommits(repository, args) {
     // A partial clone downloads missing files on demand, but only from the real repository.
     git(repository, args);
     return isolated();
+  } catch (error) {
+    // The code only: the system message contains a random directory name.
+    return { ok: false, message: `could not write a temporary directory in ${os.tmpdir()} (${error.code ?? error.message}); check that it exists, is writable, and has free space` };
   } finally {
-    fs.rmSync(directory, { recursive: true, force: true });
+    if (directory) fs.rmSync(directory, { recursive: true, force: true });
   }
 }
 

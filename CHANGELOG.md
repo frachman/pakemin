@@ -26,8 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `pakemin check <subfolder>` no longer follows a symlink inside the repository or enters a submodule to find its rules. In 0.2.0 through 0.2.3, a change could replace the subfolder, or a folder above it, with a symlink or submodule that has looser rules, so `check` could report `pass`. This affects both `--target` and `--working-tree`; checks of the repository root are not affected. Such a path now exits `4`. If your repository uses a symlink as the path to verify, use the real folder instead.
-- Local Git attributes no longer change how a rename is listed when comparing two commits.
+- `pakemin check <subfolder>` no longer follows a symlink inside the repository or enters a submodule to find its rules. In 0.2.0 through 0.2.3, a change could replace the subfolder, or a folder above it, with a symlink or submodule that has looser rules, so `check` could report `pass`. This affects both `--target` and `--working-tree`; checks of the repository root are not affected. Such a path now exits `4`, also when a symlink outside the repository leads to it. If your repository uses a symlink as the path to verify, use the real folder instead.
+- Local Git attributes and user or system Git configuration no longer affect how the changes between two commits are listed.
 - A manifest that is a symlink inside `.ai/`, or an `.ai` directory that is a symlink inside the repository, now works in `check`. The schema allowed both, but `check` stopped with an internal error.
 - `diff.renameLimit`, Git replacement objects, and grafts no longer affect results.
 - Large Git output no longer fails at 1 MiB. Above 64 MiB, `check` exits `4` and names the limit; it never reports a partial list.

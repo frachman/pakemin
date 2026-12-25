@@ -269,3 +269,44 @@ test("two commits can be compared in linked worktrees, partial clones, and SHA-2
   renameWithLineEndings(sha256);
   assert.deepEqual(collectChanges(sha256, "HEAD^", "HEAD"), RENAMED);
 });
+
+test("user Git configuration does not affect a comparison of two commits", () => {
+  const root = temporary("pakemin-config-");
+  git(root, ["init", "-q"], IDENTITY);
+  renameWithLineEndings(root);
+  const home = temporary("pakemin-home-");
+  // Git stops when it cannot read the order file, so the comparison only works if this setting is ignored.
+  const setting = path.join(home, "missing");
+  write(home, ".gitconfig", `[diff]\n\torderFile = ${setting.replaceAll("\\", "/")}\n`);
+  const environments = {
+    "home folder": { HOME: home },
+    GIT_CONFIG_GLOBAL: { GIT_CONFIG_GLOBAL: path.join(home, ".gitconfig") },
+    GIT_CONFIG_SYSTEM: { GIT_CONFIG_SYSTEM: path.join(home, ".gitconfig") },
+    GIT_CONFIG_COUNT: { GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "diff.orderFile", GIT_CONFIG_VALUE_0: setting }
+  };
+  for (const [name, environment] of Object.entries(environments)) {
+    withEnvironment(environment, () => {
+      assert.notEqual(spawnSync("git", ["diff", "HEAD^", "HEAD"], { cwd: root }).status, 0, `${name} is in effect`);
+      assert.deepEqual(collectChanges(root, "HEAD^", "HEAD"), RENAMED, name);
+    });
+  }
+});
+
+test("a temporary directory that cannot be created is reported", () => {
+  const { root, baseline, target } = baseRepository();
+  const missing = path.join(temporary("pakemin-tmp-"), "missing");
+  withEnvironment({ TMPDIR: missing, TEMP: missing, TMP: missing }, () => {
+    assert.deepEqual(collectChanges(root, baseline, target), { ok: false, errors: [{
+      code: "change-collection-failed",
+      message: `could not write a temporary directory in ${missing} (ENOENT); check that it exists, is writable, and has free space`
+    }] });
+  });
+});
+
+function withEnvironment(values, action) {
+  const previous = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
+  Object.assign(process.env, values);
+  try { action(); } finally {
+    for (const [key, value] of Object.entries(previous)) if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  }
+}

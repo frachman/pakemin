@@ -13,7 +13,7 @@ export function resolveRepository(root, cwd = root) {
   const current = topLevel(nearestDirectory(cwd));
   if (current.unavailable) return failure("change-collection-failed", "git could not be started; check that it is installed and on PATH");
 
-  const found = (current.path && within(root, current.path)) || search(root);
+  const found = search(root, realPath(current.path));
   if (found) return { ok: true, ...found };
   if (!fs.existsSync(root)) return failure("invalid-comparison", `path to verify does not exist: ${root}`);
   if (!fs.statSync(root).isDirectory()) return failure("invalid-comparison", `path to verify is not a directory: ${root}`);
@@ -51,30 +51,32 @@ function topLevel(directory) {
   return { path: result.ok ? result.stdout.replace(/\r?\n$/, "") : "" };
 }
 
-// Symlinks above the Git root are allowed, so the root is matched by its real location. The outermost match wins: a deeper
-// one is a symlink inside the repository that leads back to its root.
-function within(root, repository) {
-  const real = realPath(repository);
-  const match = ancestors(root).find((directory) => realPath(directory) === real);
-  return match === undefined ? null : located(match, root);
-}
-
-// For a path outside the current repository. An outer repository that tracks something on the way to the path owns it, even
-// if the checkout has a symlink or submodule there. Otherwise the innermost repository is used.
-function search(root, fallback = null, links = 0) {
+// Symlinks above the Git root are followed one step at a time. Resolving a whole chain at once would also follow a symlink
+// inside the repository, which must reach checkRoot. `current` is the real path of the repository the check started in.
+//
+// An outer repository that tracks something on the way to the path owns it, even if the checkout has a symlink or submodule
+// there. Otherwise the innermost repository is used.
+function search(root, current, fallback = null, links = 0) {
+  if (current && isInside(root, current)) return located(current, root);
   for (const directory of ancestors(root)) {
+    if (isSymlink(directory)) {
+      if (links === MAX_SYMLINKS) return fallback;
+      // Every folder above this one is real, so a relative destination can be resolved as text.
+      const destination = path.resolve(path.dirname(directory), fs.readlinkSync(directory));
+      return search(path.join(destination, path.relative(directory, root)), current, fallback, links + 1);
+    }
     if (hasRepository(directory)) {
       const found = located(directory, root);
       if (found.prefix === "" || tracks(found)) return found;
       fallback = found;
-    } else if (isSymlink(directory)) {
-      // Start again from the destination's top, because the destination can be inside a repository too.
-      const real = realPath(directory);
-      if (real === null || links === MAX_SYMLINKS) return fallback;
-      return search(path.join(real, path.relative(directory, root)), fallback, links + 1);
     }
   }
   return fallback;
+}
+
+function isInside(file, directory) {
+  const relative = path.relative(directory, file);
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
 }
 
 function located(repository, root) {
