@@ -102,6 +102,7 @@ name: Pakemin
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -110,6 +111,7 @@ jobs:
   check:
     name: Pakemin check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -137,7 +139,7 @@ jobs:
 
 The manifest must already exist in the base branch. The first pull request that adds it will exit with code `3`.
 
-The baseline is the first parent of the pull request merge commit, so the check uses the current base branch rules and a pull request cannot loosen a rule to pass its own check. Rule changes still affect later pull requests, and a pull request can also change this workflow. Require human review for both.
+The baseline is the first parent of the pull request merge commit, so the check uses the current base branch rules and a pull request cannot loosen a rule to pass its own check. Rule changes still affect later pull requests, and a pull request can also change this workflow. Require human review for both, and require branches to be up to date before merging, because a result can become outdated when the base branch changes.
 
 By default, exit `2` (`requires-review`) fails the job. See [Run Pakemin in CI](docs/getting-started/ci.md) for exit codes, code owner setup, and an option to report exit `2` as a warning.
 

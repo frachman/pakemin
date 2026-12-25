@@ -40,6 +40,14 @@ Verification is a pure function of the baseline's successfully loaded and resolv
 
 For two commits, the report MUST NOT depend on the checked-out revision, uncommitted files, or the index. Replacement objects and grafts MUST NOT affect which commits, files, or ancestry are read. This contract does not prescribe Git commands or CLI flags.
 
+### Verified Root
+
+The verified root is the repository root or a folder below it. The Git root and the verified root's path inside it MUST be determined from the path as written, relative to the directory where the check starts. Symlinks above the Git root MAY be followed. If the starting directory's own repository contains the path, that repository is used.
+
+Verification MUST stop with `invalid-comparison` when any part of the path below the Git root is a symlink or another Git repository, including a submodule. For two commits, this MUST be decided from both commits and not from the files on disk; the path MUST be a directory in at least one of them. For a working-tree target, it is decided from the baseline commit and the files on disk.
+
+Without this rule, a change can replace the verified folder with a symlink or submodule, and the check reads other governance than the baseline has at that path.
+
 ### Governance Revisions
 
 Rules MUST be loaded from the baseline commit. They MUST NOT be loaded from the target, the working tree, or the index, and there is no fallback when the baseline has none.
@@ -59,7 +67,7 @@ Validation covers both revisions and all of the following:
 
 If either revision fails, verification stops with exit `3`. A target error is reported even when the change does not touch governance files. The target's scopes are not resolved against the changed paths, so a target that makes a changed path ambiguous is reported only when it becomes the baseline.
 
-A revision has no manifest when `.ai/pakemin.yaml` is absent, when `.ai` is absent, or when the verified root is not a directory in that commit. The last two are common in a baseline from before Pakemin was adopted. None of them is `invalid-governance-root`, which applies only when `.ai` exists but is not a usable directory.
+A revision has no manifest when `.ai/pakemin.yaml` is absent, when `.ai` is absent, or when the verified root does not exist as a directory in that commit. The last two are common in a baseline from before Pakemin was adopted. None of them is `invalid-governance-root`, which applies only when `.ai` exists but is not a usable directory.
 
 | Baseline | Target | Result |
 | --- | --- | --- |
@@ -93,7 +101,7 @@ Every path MUST satisfy Governance Schema v0 canonical path rules. A rename crea
 
 Changes sort by first canonical path bytewise (`path`, or `oldPath` for a rename), then by kind in this order: `added`, `modified`, `deleted`, `renamed`, then by `newPath` bytewise. Every path array sorts bytewise by path, then role in this order: `path`, `source`, `destination`.
 
-The change set MUST NOT depend on configuration supplied by the checkout or the local user, including rename detection limits. Rename detection can still differ between Git versions, and Git attributes in the checkout can affect it. This only decides whether a pair of paths is one rename or a deletion and an addition; both paths are always listed, so it cannot change the outcome. A submodule is one path, and an added, updated, or removed submodule MUST always be listed.
+The change set MUST NOT depend on configuration supplied by the checkout or the local user, including rename detection limits. For two commits, it MUST NOT depend on Git attributes either. Rename detection can still differ between Git versions, and Git attributes can affect it for a working-tree target. This only decides whether a pair of paths is one rename or a deletion and an addition; both paths are always listed, so it cannot change the outcome. A submodule is one path, and an added, updated, or removed submodule MUST always be listed.
 
 A working-tree target relies on what Git reports for the local checkout. Index flags such as `assume-unchanged` and `skip-worktree`, and file system settings such as `core.fileMode`, can hide local edits there. They do not affect a comparison of two commits.
 
@@ -297,7 +305,7 @@ Baseline errors come first, then target errors. Within each revision, ordering f
   "contractVersion":"1",
   "errorKind":"runtime",
   "exitCode":4,
-  "errors":[{"code":"invalid-comparison","message":"baseline a1 is not an ancestor of target b2. For a local check, use the output of: git merge-base a1 b2. In CI, follow docs/getting-started/ci.md instead."}]
+  "errors":[{"code":"invalid-comparison","message":"baseline a1 is not an ancestor of target b2. For a local check, use the output of: git merge-base a1 b2. In CI, follow https://github.com/frachman/pakemin/blob/master/docs/getting-started/ci.md instead."}]
 }
 ```
 
@@ -305,7 +313,7 @@ Each error contains exactly `code` and a deterministic `message`. Errors sort by
 
 | Code | Trigger |
 | --- | --- |
-| `invalid-comparison` | A comparison argument is missing or invalid, the path to verify does not exist or is not a directory, a revision does not resolve, or the baseline is not an ancestor |
+| `invalid-comparison` | A comparison argument is missing or invalid, the path to verify does not exist, is not a directory, or is rejected by [Verified Root](#verified-root), a revision does not resolve, or the baseline is not an ancestor |
 | `governance-read-failed` | A governance file exists but cannot be read, such as a permission error or a missing Git object |
 | `change-collection-failed` | Git changes or untracked files cannot be obtained completely, or the path is not in a Git working tree |
 | `unsupported-change-kind` | Git reports a change outside the supported kinds |

@@ -8,6 +8,7 @@ name: Pakemin
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, edited]
 
 permissions:
   contents: read
@@ -16,6 +17,7 @@ jobs:
   check:
     name: Pakemin check
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -46,6 +48,9 @@ jobs:
 - **Keep the merge commit test.** On an ordinary branch commit, `HEAD^1` covers only the last commit and can miss an earlier violation. The step stops if `HEAD^2` is not the pull request head.
 - **Keep the install step before the checkout, with a fixed version.** Installing from the project's dependencies would let a pull request change the tool that checks it.
 - **Keep `fetch-depth: 2`.** Both parents must be available. In a clone without enough history, `check` exits `4`.
+- **Keep `edited` in `types`.** GitHub does not run a pull request workflow by default when the base branch changes, so a pass against a base with looser rules would stay valid for the new base. `edited` also runs the check when the title or description changes. Do not filter those runs with a job-level `if`: GitHub reports a skipped job as successful, even when the check is required.
+- **Keep `timeout-minutes`.** It stops a check that takes unusually long, such as one slowed down by a complex path pattern. The job then fails.
+- **Run the check from the repository root.** To verify a subfolder, pass it as an argument, such as `pakemin check packages/app ...`. Do not use `working-directory` for it: a pull request can replace the folder with a symlink or submodule, and the shell enters that before Pakemin starts.
 - **Do not use a merge base as the CI baseline.** The branch author controls where a branch starts, and an older starting point brings older rules. The merge base suggested in error messages is for local checks only.
 
 | Exit | Meaning | Job result |
@@ -56,7 +61,7 @@ jobs:
 | `3` | Governance in the base or in the pull request result is missing or invalid | Fails |
 | `4` | The check could not run, such as an invalid baseline or an unreadable file | Fails |
 
-Notices in the report, such as `governance-changed`, never change the exit code.
+Notices in the report, such as `governance-changed`, never change the exit code. Before relying on the check, read [what it does not detect](../reference/cli.md#limits).
 
 ## Supported Events
 
@@ -79,13 +84,14 @@ If the check is already required, an administrator must bypass it once to add th
 
 ## Require Human Review
 
-A pull request can change the rules for later pull requests, and it can change this workflow. Protect both with code owners:
+A pull request can change the rules for later pull requests, and it can change this workflow. `.gitmodules` decides which repository a submodule comes from. Protect them with code owners:
 
 ```text
 # .github/CODEOWNERS
 /.ai/                 @your-org/maintainers
 /.github/workflows/   @your-org/maintainers
 /.github/CODEOWNERS   @your-org/maintainers
+/.gitmodules          @your-org/maintainers
 ```
 
 `CODEOWNERS` alone only requests a review. In the branch protection rule or ruleset for your default branch:
@@ -135,4 +141,4 @@ Approving a pull request does not change exit `2`: a rerun returns the same resu
 
 ## Upgrade from v0.2.x
 
-The v0.2.3 workflow, which checks out the base before running `check`, keeps working with v0.3.0. Before changing the version, run `pakemin check --baseline=HEAD --target=HEAD` with v0.3.0 on your default branch and repair any errors. See [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0).
+The v0.2.3 workflow, which checks out the base before running `check`, keeps working with v0.3.0. If you keep it, add the `types` line from the workflow above. Before changing the version, run `pakemin check --baseline=HEAD --target=HEAD` with v0.3.0 on your default branch and repair any errors. See [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0).

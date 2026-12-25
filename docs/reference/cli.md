@@ -74,9 +74,11 @@ pakemin check [path] --baseline=<revision> (--target=<revision> | --working-tree
 Verifies a Git change set against repository governance and prints a deterministic [Verification Contract v1](../architecture/verification-contract-v1.md) report. `--baseline` is required. Choose exactly one target form:
 
 - `--target=<revision>` compares two commits and sets `reproducible: true`. The report does not depend on what is checked out or uncommitted.
-- `--working-tree` compares the baseline with the current working tree and sets `reproducible: false`.
+- `--working-tree` compares the baseline with the current working tree and sets `reproducible: false`. `--target=working-tree` means the same, so a branch or tag named `working-tree` needs its full name, such as `--target=refs/heads/working-tree`.
 
 Supplying both target forms, or neither, is a runtime `invalid-comparison` error. Unknown options and extra arguments are rejected with the same error instead of being silently ignored; use the `=` form for option values, for example `--baseline=main`. There are no silent defaults.
+
+**Which folder is verified.** `[path]` can be a subfolder with its own `.ai/pakemin.yaml`. Pakemin uses the path as written. It exits `4` if the path goes through a symlink inside the repository or into another Git repository, including a submodule. With `--target`, this is decided from the two commits, not from the checkout. Symlinks above the repository root work. To verify a submodule, run the check from inside it.
 
 **Where rules come from.** `check` reads `.ai/pakemin.yaml` and its includes from the baseline commit, for both target forms. A rule change therefore applies to changes that start from a baseline containing it, not to the change that makes it. The target's governance is validated, and an invalid or missing manifest there exits `3`. See the [tutorial](../getting-started/tutorial.md) for trying new rules locally.
 
@@ -88,7 +90,7 @@ Supplying both target forms, or neither, is a runtime `invalid-comparison` error
 
 **Submodules.** A submodule is one changed path; Pakemin does not list the files inside it. An added, removed, or updated submodule is always listed, even if `.gitmodules` or Git configuration tells Git to ignore it. With `--working-tree`, uncommitted edits to tracked files inside a submodule also mark it as modified, while untracked files inside it do not.
 
-**Local limits.** With `--working-tree`, files marked `assume-unchanged` or `skip-worktree` in Git can hide edits. A comparison of two commits is not affected.
+**Local settings.** With `--working-tree`, files marked `assume-unchanged` or `skip-worktree` in Git can hide edits, and Git attributes can turn a rename into a deletion and an addition. Both paths are always listed, so the outcome is the same. A comparison of two commits is not affected by either.
 
 | Exit | Meaning | Output |
 | --- | --- | --- |
@@ -106,6 +108,14 @@ Reports contain a `notices` list that never changes the outcome or exit code:
 | `untracked-files-ignored` | `--working-tree` found untracked files that were not evaluated |
 
 Each configuration error has a `revision` of `baseline` or `target`, a source location, and a `message` with the next step where one applies. Reports keep `verificationMode: "repository"` and never claim task-authority compliance.
+
+### Limits
+
+Rules match the paths that Git records as changed. The check does not detect these cases:
+
+- **Symlinked folders and submodules.** Changing a symlink or submodule lists only its own path, not the files reached through it. If `vendor` is a submodule, a rule for `vendor/src/**` does not see an update. Write a rule for `vendor` itself.
+- **Letter case.** Patterns are case-sensitive. `Locked/a.txt` does not match `locked/**`, although both are the same file on many macOS and Windows systems.
+- **Deleted or moved tests.** A rule that requires a change under `test/**` is also satisfied by deleting or moving a file there.
 
 ```text
 pakemin adapters list [path]

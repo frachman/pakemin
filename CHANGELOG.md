@@ -26,6 +26,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `pakemin check <subfolder>` no longer follows a symlink inside the repository or enters a submodule to find its rules. In 0.2.0 through 0.2.3, a change could replace the subfolder, or a folder above it, with a symlink or submodule that has looser rules, so `check` could report `pass`. This affects both `--target` and `--working-tree`; checks of the repository root are not affected. Such a path now exits `4`. If your repository uses a symlink as the path to verify, use the real folder instead.
+- Local Git attributes no longer change how a rename is listed when comparing two commits.
 - A manifest that is a symlink inside `.ai/`, or an `.ai` directory that is a symlink inside the repository, now works in `check`. The schema allowed both, but `check` stopped with an internal error.
 - `diff.renameLimit`, Git replacement objects, and grafts no longer affect results.
 - Large Git output no longer fails at 1 MiB. Above 64 MiB, `check` exits `4` and names the limit; it never reports a partial list.
@@ -34,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 1. Before updating CI, run the new version on the latest commit of your default branch: `pakemin check --baseline=HEAD --target=HEAD`. Exit `0` means the commit can serve as a baseline. Exit `3` lists what to repair, such as an include that was never committed, a path with different letter case, or a manifest stored in Git LFS or a submodule.
 2. Repair those problems while the check is not required. If a required check already stops on an invalid baseline, the repair also exits `3`: a maintainer must review it, bypass the check once, record why, and restore the protection.
-3. The v0.2.3 GitHub Actions workflow keeps working with the new version. The [CI guide](docs/getting-started/ci.md) has a shorter one that also verifies the merge commit.
+3. The v0.2.3 GitHub Actions workflow keeps working with the new version. The [CI guide](docs/getting-started/ci.md) has a shorter one that also verifies the merge commit. If you keep the old one, set the `pull_request` types to `[opened, synchronize, reopened, edited]`. Otherwise a pass stays valid after the pull request moves to a base branch with stricter rules.
 4. If you used the tip of a branch as a local baseline, use the output of `git merge-base` instead. Do not do this in CI.
 5. Update tools that require `contractVersion: "0"`, the exact v0 fields, or exit `1` for a missing path.
 
