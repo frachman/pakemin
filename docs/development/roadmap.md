@@ -311,6 +311,7 @@ Do not add schemas, plugin systems, hosted services, network integrations, or a 
 
 Status: Proposed, ADR Required
 
+- Read governance from the baseline commit, reject diverged baselines, and report ignored untracked files under Verification Contract v1. Proposed in [ADR-0015](../adr/0015-governance-revision-and-comparison-base.md); implementation requires its acceptance.
 - Design a future `pakemin upgrade` command for reconciling existing `.ai` folders with newer starter document conventions. Requires an ADR before implementation because it adds a new command surface.
 - Evaluate demand for additional vendor adapters, such as Windsurf, Zed, Continue.dev, Amazon Q Developer, or JetBrains AI Assistant. Requires an ADR before implementation, following the process used for ADR-0005.
 - Evaluate demand for additional language presets, such as PHP, C++, Swift, Kotlin, or Elixir. Requires an ADR before implementation, following the process used for ADR-0006.
