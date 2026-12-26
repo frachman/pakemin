@@ -7,7 +7,7 @@ import { selectAdapters } from "./adapters.js";
 import { ensureDirectory, exists, isDirectory, resolveTarget, writeFiles } from "./fs-utils.js";
 import { detectLanguages, reportDetection, selectPresets } from "./languages.js";
 import { isFlagSet, parseOptions } from "./options.js";
-import { reportWriteResult, write } from "./output.js";
+import { reportWriteResult, singleLine, write } from "./output.js";
 import { validateProject } from "./validation.js";
 import { collectChanges, collectNotices, loadRevisions, resolveComparison, resolveRepository, verifyRepository } from "./verification/index.js";
 import { configurationEnvelope, runtimeEnvelope, runtimeError } from "./verification/changes.js";
@@ -48,40 +48,47 @@ export function initCommand(args, io) {
 export function validateCommand(args, io) {
   const options = parseOptions(args);
   const root = resolveTarget(io.cwd, options.positionals[0] || ".");
+  const print = (stream, text) => write(stream, `${singleLine(text)}\n`);
 
   if (!exists(root)) {
-    write(io.stderr, `Error: target path does not exist: ${root}\n`);
+    print(io.stderr, `Error: target path does not exist: ${root}`);
     return 1;
   }
 
   if (exists(root) && !isDirectory(root)) {
-    write(io.stderr, `Error: target path exists but is not a directory: ${root}\n`);
+    print(io.stderr, `Error: target path exists but is not a directory: ${root}`);
     return 1;
   }
 
-  const result = validateProject(root, {
-    requireCore: !isFlagSet(options, "links-only"),
-    requireAdapters: isFlagSet(options, "adapters")
-  });
+  let result;
+  try {
+    result = validateProject(root, {
+      requireCore: !isFlagSet(options, "links-only"),
+      requireAdapters: isFlagSet(options, "adapters")
+    });
+  } catch (error) {
+    print(io.stderr, `Error: ${error.message}`);
+    return 1;
+  }
 
   for (const note of result.notes) {
-    write(io.stdout, `${note}\n`);
+    print(io.stdout, note);
   }
 
   for (const warning of result.warnings) {
-    write(io.stdout, `warning: ${warning}\n`);
+    print(io.stdout, `warning: ${warning}`);
   }
 
   for (const error of result.errors) {
-    write(io.stdout, `error: ${error}\n`);
+    print(io.stdout, `error: ${error}`);
   }
 
   if (result.errors.length === 0) {
-    write(io.stdout, `Pakemin validation passed for ${root}\n`);
+    print(io.stdout, `Pakemin validation passed for ${root}`);
     return 0;
   }
 
-  write(io.stdout, `Pakemin validation failed with ${result.errors.length} error(s)\n`);
+  print(io.stdout, `Pakemin validation failed with ${result.errors.length} error(s)`);
   return 1;
 }
 

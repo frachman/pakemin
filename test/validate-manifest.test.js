@@ -84,11 +84,60 @@ test("validate shows where an error is", (t) => {
   assert.deepEqual(validate(project(t, INVALID["an invalid include"][0])).errors, [".ai/rules.yaml /rules: invalid-rule-shape"]);
 });
 
-test("validate keeps every message on one line", { skip: process.platform === "win32" }, (t) => {
-  const key = project(t, { [MANIFEST]: `${BASE}"a\\n::error::b": 1\n` });
-  assert.deepEqual(validate(key).errors, [".ai/pakemin.yaml /a\\n::error::b: unknown-top-level-key"]);
-  const folder = project(t, { [MANIFEST]: BASE, [`a\n::error::b/${MANIFEST}`]: BASE });
-  assert.match(validate(folder).warnings.join("\n"), /^a\\n::error::b\/\.ai\/pakemin\.yaml is not read by .*$/);
+// Names and text from the project must not add lines to a CI log or change the direction of the text.
+const UNSAFE = { "\n": "\\n", "\r": "\\r", "\u001b": "\\u001b", "\u007f": "\\u007f", "\u0085": "\\u0085", "\u009b": "\\u009b", "\u061c": "\\u061c", "\u200e": "\\u200e", "\u200f": "\\u200f", "\u2028": "\\u2028", "\u2029": "\\u2029", "\u202a": "\\u202a", "\u202e": "\\u202e", "\u2066": "\\u2066", "\u2069": "\\u2069" };
+
+test("validate escapes every unsafe character in its messages", { skip: process.platform === "win32" }, (t) => {
+  for (const [character, escaped] of Object.entries(UNSAFE)) {
+    const root = project(t, { [MANIFEST]: `${BASE}${JSON.stringify(`a${character}::error::b`)}: 1\n` });
+    assert.deepEqual(validate(root).errors, [`.ai/pakemin.yaml /a${escaped}::error::b: unknown-top-level-key`], escaped);
+  }
+  const name = Object.keys(UNSAFE).join("");
+  const printed = Object.values(UNSAFE).join("");
+  const root = project(t, {
+    [`${name}/${MANIFEST}`]: BASE,
+    [MANIFEST]: BASE,
+    [`docs/adr/a${name}::error::b.md`]: "text\n",
+    "README.md": `[a](<b${name}::error::c>)\n`
+  });
+  const { errors, warnings } = validate(root);
+  assert.deepEqual(warnings, [`${printed}/.ai/pakemin.yaml is not read by \`pakemin check\` from this folder; \`pakemin check ${printed}\` reads it`]);
+  assert.equal(errors.length, 2);
+  for (const error of errors) assert.ok(error.includes(`${printed}::error::`), error);
+  const missing = pakemin(root, "validate", `no${name}`);
+  assert.equal(missing.stderr, `Error: target path does not exist: ${path.join(root, `no${printed}`)}\n`);
+});
+
+test("validate stops at a symlink to a device", { skip: process.platform === "win32" }, (t) => {
+  const root = project(t);
+  fs.rmSync(path.join(root, ".ai/README.md"));
+  fs.symlinkSync("/dev/zero", path.join(root, ".ai/README.md"));
+  const { status, stderr } = spawnSync(process.execPath, [BIN, "validate"], { cwd: root, encoding: "utf8", timeout: 20_000 });
+  assert.equal(status, 1);
+  assert.match(stderr, /^Error: cannot read .*README\.md: not a regular file\n$/);
+});
+
+test("validate and check reject rules that come from a submodule", (t) => {
+  const library = project(t, { "rules.yaml": "rules: []\n" });
+  const shared = project(t, { [MANIFEST]: INCLUDES("shared/rules.yaml") });
+  addSubmodule(shared, library, ".ai/shared");
+  const governance = temporary(t);
+  git(governance, "init", "-q");
+  fs.cpSync(path.join(library, ".ai"), governance, { recursive: true });
+  write(governance, { "pakemin.yaml": BASE });
+  commit(governance);
+  const whole = project(t);
+  git(whole, "rm", "-rq", ".ai");
+  fs.rmSync(path.join(whole, ".ai"), { recursive: true, force: true });
+  addSubmodule(whole, governance, ".ai");
+
+  for (const [root, message, code] of [[shared, ".ai/pakemin.yaml /includes/0: missing-include", "missing-include"], [whole, ".ai/pakemin.yaml: invalid-governance-root", "invalid-governance-root"]]) {
+    const result = validate(root);
+    assert.deepEqual([result.status, result.errors], [1, [message]]);
+    const checked = pakemin(root, "check", "--baseline=HEAD", "--target=HEAD");
+    assert.equal(checked.status, 3);
+    assert.equal(JSON.parse(checked.stderr).errors[0].code, code);
+  }
 });
 
 test("validate reports other errors together with manifest errors", (t) => {
@@ -140,7 +189,7 @@ test("validate checks the manifest outside a Git repository", (t) => {
 
 const NESTED = "packages/app/.ai/pakemin.yaml is not read by `pakemin check` from this folder; `pakemin check packages/app` reads it";
 const MISPLACED = (pattern) => `packages/app/.ai/pakemin.yaml: "${pattern}" matches no file, but "packages/app/${pattern}" does; patterns start at the Git root`;
-const INVALID_NESTED = (where, code) => `packages/app/${where}: ${code}; \`pakemin check packages/app\` stops on this error`;
+const INVALID_NESTED = (where, code) => `packages/app/${where}: ${code}; \`pakemin check packages/app\` will stop with this error`;
 const APP = { "packages/app/src/index.js": "text\n", "packages/app/test/index.js": "text\n" };
 const packageOnly = (rules, files = {}) => ({ ...APP, [`packages/app/${MANIFEST}`]: `${BASE}${rules}`, ...files });
 const nested = (rules, files = {}) => ({ [MANIFEST]: BASE, ...packageOnly(rules, files) });
@@ -151,6 +200,7 @@ const WARNINGS = {
   "an invalid include inside a package": [nested('includes: ["rules.yaml"]\n', { "packages/app/.ai/rules.yaml": "rules: 5\n" }), [NESTED, INVALID_NESTED(".ai/rules.yaml /rules", "invalid-rule-shape")]],
   "a broken manifest symlink inside a package": [{ [MANIFEST]: BASE, ...APP, [`packages/app/${MANIFEST}`]: { link: "nowhere.yaml" } }, [NESTED, INVALID_NESTED(".ai/pakemin.yaml", "missing-manifest")]],
   "an exception outside its scope inside a package": [{ [MANIFEST]: BASE, ...APP, [`packages/app/${MANIFEST}`]: OUTSIDE_EXCEPTION }, [NESTED, INVALID_NESTED(".ai/pakemin.yaml /exceptions/0/paths/0", "exception-outside-scope (locked/a.txt)")]],
+  "a package manifest that cannot be processed": [{ [MANIFEST]: BASE, ...APP, "packages/app/.ai/a\\b.yaml": BASE, [`packages/app/${MANIFEST}`]: { link: "a\\b.yaml" } }, [NESTED, INVALID_NESTED(".ai/pakemin.yaml", "internal-error (invalid governance resolver input)")]],
   "a package manifest with patterns from the package folder": [nested(REQUIRES("src/**", "test/**")), [NESTED, MISPLACED("src/**"), MISPLACED("test/**")]],
   "the same wrong pattern in two places": [nested(RULES("src/**", "src/**")), [NESTED, MISPLACED("src/**")]],
   "a wrong pattern in a scope": [nested('  - { id: code, parent: repository, paths: ["src/**"] }\n'), [NESTED, MISPLACED("src/**")]],
@@ -273,6 +323,11 @@ function write(root, files) {
     if (typeof content === "string") fs.writeFileSync(file, content);
     else fs.symlinkSync(content.link, file);
   }
+}
+
+function addSubmodule(root, source, name) {
+  git(root, "-c", "protocol.file.allow=always", "submodule", "--quiet", "add", source, name);
+  commit(root);
 }
 
 function commit(root) {

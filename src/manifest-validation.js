@@ -14,8 +14,8 @@ export function validateManifest(root) {
   const found = hasManifest(root);
   const { governance, errors } = found ? readManifest(root) : { errors: [] };
   return {
-    errors: errors.map((error) => oneLine(describe(error))),
-    warnings: findWarnings(root, found, governance).map(oneLine),
+    errors: errors.map(describe),
+    warnings: findWarnings(root, found, governance),
     note: found ? `Checked ${MANIFEST}` : `No ${MANIFEST} found; rules for \`pakemin check\` were not checked`
   };
 }
@@ -25,19 +25,17 @@ function hasManifest(root) {
   try { fs.lstatSync(path.join(root, MANIFEST)); return true; } catch (error) { return error.code !== "ENOENT" && error.code !== "ENOTDIR"; }
 }
 
+// `check` also reports any other failure as internal-error instead of stopping without a location.
 function readManifest(root, validate = validateGovernanceTree) {
-  try { return validate(diskTree(root)); } catch (error) {
-    if (error.code !== "governance-read-failed") throw error;
-    return { errors: [{ code: error.code, source: { document: MANIFEST }, detail: error.message }] };
+  try { return validate(diskTree(root, { committed: true })); } catch (error) {
+    const code = error.code === "governance-read-failed" ? error.code : "internal-error";
+    return { errors: [{ code, source: { document: MANIFEST }, detail: error.message }] };
   }
 }
 
 function describe({ code, source, path: file, detail = file }) {
   return `${source.document}${source.field ? ` ${source.field}` : ""}: ${code}${detail === undefined ? "" : ` (${detail})`}`;
 }
-
-// Folder names and YAML keys can contain line breaks, which could add misleading lines to a CI log.
-function oneLine(text) { return text.replace(/[\u0000-\u001f]/g, (character) => JSON.stringify(character).slice(1, -1)); }
 
 // Warnings need the list of files in Git. Without it, only the manifest itself is checked.
 function findWarnings(root, found, governance) {
@@ -56,7 +54,7 @@ function findWarnings(root, found, governance) {
     if (found) warnings.push(`${name}/${MANIFEST} is not read by \`pakemin check\` from this folder; \`pakemin check ${name}\` reads it`);
     const own = readManifest(path.join(root, name), validateUnlessSlow);
     // An example or a test file can be invalid on purpose, so this is not an error.
-    warnings.push(...own.errors.map((error) => `${name}/${describe(error)}; \`pakemin check ${name}\` stops on this error`));
+    warnings.push(...own.errors.map((error) => `${name}/${describe(error)}; \`pakemin check ${name}\` will stop with this error`));
     if (own.governance) warnings.push(...misplacedPatterns(files, `${folder}${name}/`, own.governance).map((warning) => `${name}/${warning}`));
   }
   return warnings;

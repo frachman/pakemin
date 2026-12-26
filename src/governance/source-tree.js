@@ -7,7 +7,9 @@ const MAX_SYMLINKS = 40;
 
 // A source tree resolves paths below one root, either on disk or inside a commit. Both use the same walk, so containment and
 // symlink rules cannot differ between them. `used` collects every file and symlink that was needed, relative to the root.
-export function diskTree(root) {
+//
+// `committed` treats a nested repository like the submodule that Git would commit, so its files are not found.
+export function diskTree(root, { committed = false } = {}) {
   const base = fs.realpathSync(root);
   const absolute = (parts) => path.join(base, ...parts);
   return sourceTree({
@@ -18,6 +20,7 @@ export function diskTree(root) {
         throw readError(parts, cause);
       }
       if (stat.isSymbolicLink()) return { type: "symlink", target: () => fs.readlinkSync(absolute(parts)).split(path.sep).join("/") };
+      if (committed && stat.isDirectory() && fs.existsSync(path.join(absolute(parts), ".git"))) return { type: "submodule" };
       return { type: stat.isDirectory() ? "directory" : stat.isFile() ? "file" : "other" };
     },
     read: (parts) => fs.readFileSync(absolute(parts))
