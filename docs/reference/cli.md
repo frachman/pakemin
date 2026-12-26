@@ -71,12 +71,13 @@ Checks for `.ai/README.md`, required category navigation files, required starter
 
 To test the committed manifest, run `pakemin check --baseline=HEAD --target=HEAD`.
 
-**Manifests in subfolders.** If the validated folder contains `.ai/pakemin.yaml` and is inside a Git repository, `validate` also prints a warning when:
+**Manifests in subfolders.** In a Git repository, `validate` also prints a warning when:
 
-- a subfolder has its own manifest, because a check of the validated folder does not read it;
+- a subfolder has its own manifest, because a check of the validated folder does not read it. This warning appears only if the validated folder has a manifest too;
+- a manifest in a subfolder, or one of its includes, is invalid. The warning shows the file and the error code;
 - a pattern in a subfolder's manifest matches no file from the Git root, but matches when the path of the subfolder is added. For example, `src/**` in `packages/app/.ai/pakemin.yaml` should probably be `packages/app/src/**`.
 
-These warnings cannot be turned off and do not affect the exit code. Ignored files and submodules are skipped. `validate` does not report errors in a subfolder's manifest, and it does not warn about patterns in a manifest at the Git root.
+These warnings cannot be turned off and do not affect the exit code. Ignored files and submodules are skipped. `validate` does not warn about patterns in a manifest at the Git root. If a pattern in a subfolder's manifest has more than two `**` segments, or more than two `*` in one segment, `validate` does not compare that manifest's patterns with files, because this could take minutes. It then also does not notice an exception outside its scope in that manifest.
 
 Prints a warning when `.ai/context/project.md` still contains only the starter template that `pakemin init` creates, with or without a preset. Filling in only `Status:`, `Owner:`, or `Updated:` does not clear the warning; changing the body does. The warning does not affect the exit code, and Pakemin does not judge the quality or completeness of the content. Other starter documents are not checked for this.
 

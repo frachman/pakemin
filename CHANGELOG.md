@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `pakemin validate` warns when a subfolder contains a manifest that a check of the validated folder does not read, and when a pattern in that manifest omits the subfolder path. These warnings do not affect the exit code.
+- `pakemin validate` warns when a subfolder contains a manifest that a check of the validated folder does not read, when a manifest in a subfolder is invalid, and when a pattern in it omits the subfolder path. The last two also appear if the validated folder has no manifest. These warnings do not affect the exit code.
 - [Monorepo guide](docs/getting-started/monorepo.md) with a manifest for several packages. The test suite runs its examples.
 
 ### Changed

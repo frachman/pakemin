@@ -32,6 +32,8 @@ npm install -g pakemin
 pakemin --help
 ```
 
+Pakemin is tested on Linux and macOS. Windows is not fully supported yet.
+
 ### 1. Initialize context and validate the project
 
 From your project root:

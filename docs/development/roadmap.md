@@ -335,7 +335,7 @@ New features wait. First, show that `pakemin check` is reliable in real projects
    - Rejecting unknown options in every command. This is a breaking change, so it comes before the format freeze.
    - `pakemin validate` checks `.ai/pakemin.yaml` and warns about manifests in subfolders and patterns in them that miss their subfolder. Status: Implemented, not released.
    - Findings from items 3 and 4.
-6. **Test more environments.** CI runs on Linux and macOS. One run on Windows failed 3 of 487 tests, including a check from inside a submodule, which exited `4`. Still open: Windows support, and tests of pull requests from forks. This comes before item 8 because the results can change what v1.0 promises.
+6. **Test more environments.** CI runs on Linux and macOS. Windows is not fully supported yet. Still open: Windows support, and tests of pull requests from forks. This comes before item 8 because the results can change what v1.0 promises.
 7. **Publish through npm trusted publishing.** GitHub Actions uploads a release candidate and a maintainer approves it.
 8. **Define the v1.0 criteria and freeze the formats (v0.5.0).** ADR required. Uses the evidence from items 3 to 6.
 

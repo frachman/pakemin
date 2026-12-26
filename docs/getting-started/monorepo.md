@@ -65,7 +65,7 @@ Commit the manifest, then check that it is valid. Exit `0` means it can be used,
 pakemin check --baseline=HEAD --target=HEAD
 ```
 
-In a project created with `pakemin init`, `pakemin validate` checks the manifest before you commit it. See the [CLI reference](../reference/cli.md) for what it reads.
+In a project created with `pakemin init`, `pakemin validate` checks the manifest before you commit it. It also warns about invalid manifests inside packages, but still exits `0` for them. See the [CLI reference](../reference/cli.md) for what it reads.
 
 ## Check a Change
 

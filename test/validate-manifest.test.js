@@ -110,7 +110,7 @@ test("validate rejects a manifest in a .ai folder outside the project, but not t
 test("validate rejects a manifest that it cannot read", { skip: process.platform === "win32" || process.getuid() === 0 }, (t) => {
   const root = project(t, { [MANIFEST]: BASE });
   fs.chmodSync(path.join(root, MANIFEST), 0);
-  assert.deepEqual(validate(root), { status: 1, note: CHECKED, errors: ["governance-read-failed: cannot read .ai/pakemin.yaml"], warnings: [] });
+  assert.deepEqual(validate(root), { status: 1, note: CHECKED, errors: [".ai/pakemin.yaml: governance-read-failed (cannot read .ai/pakemin.yaml)"], warnings: [] });
 });
 
 test("validate --links-only does not check or mention the manifest", (t) => {
@@ -140,12 +140,17 @@ test("validate checks the manifest outside a Git repository", (t) => {
 
 const NESTED = "packages/app/.ai/pakemin.yaml is not read by `pakemin check` from this folder; `pakemin check packages/app` reads it";
 const MISPLACED = (pattern) => `packages/app/.ai/pakemin.yaml: "${pattern}" matches no file, but "packages/app/${pattern}" does; patterns start at the Git root`;
+const INVALID_NESTED = (where, code) => `packages/app/${where}: ${code}; \`pakemin check packages/app\` stops on this error`;
 const APP = { "packages/app/src/index.js": "text\n", "packages/app/test/index.js": "text\n" };
-const nested = (rules, files = {}) => ({ [MANIFEST]: BASE, ...APP, [`packages/app/${MANIFEST}`]: `${BASE}${rules}`, ...files });
+const packageOnly = (rules, files = {}) => ({ ...APP, [`packages/app/${MANIFEST}`]: `${BASE}${rules}`, ...files });
+const nested = (rules, files = {}) => ({ [MANIFEST]: BASE, ...packageOnly(rules, files) });
 
 const WARNINGS = {
   "a manifest inside a package": [nested(""), [NESTED]],
-  "an invalid manifest inside a package": [nested("extra: 1\n"), [NESTED]],
+  "an invalid manifest inside a package": [nested("extra: 1\n"), [NESTED, INVALID_NESTED(".ai/pakemin.yaml /extra", "unknown-top-level-key")]],
+  "an invalid include inside a package": [nested('includes: ["rules.yaml"]\n', { "packages/app/.ai/rules.yaml": "rules: 5\n" }), [NESTED, INVALID_NESTED(".ai/rules.yaml /rules", "invalid-rule-shape")]],
+  "a broken manifest symlink inside a package": [{ [MANIFEST]: BASE, ...APP, [`packages/app/${MANIFEST}`]: { link: "nowhere.yaml" } }, [NESTED, INVALID_NESTED(".ai/pakemin.yaml", "missing-manifest")]],
+  "an exception outside its scope inside a package": [{ [MANIFEST]: BASE, ...APP, [`packages/app/${MANIFEST}`]: OUTSIDE_EXCEPTION }, [NESTED, INVALID_NESTED(".ai/pakemin.yaml /exceptions/0/paths/0", "exception-outside-scope (locked/a.txt)")]],
   "a package manifest with patterns from the package folder": [nested(REQUIRES("src/**", "test/**")), [NESTED, MISPLACED("src/**"), MISPLACED("test/**")]],
   "the same wrong pattern in two places": [nested(RULES("src/**", "src/**")), [NESTED, MISPLACED("src/**")]],
   "a wrong pattern in a scope": [nested('  - { id: code, parent: repository, paths: ["src/**"] }\n'), [NESTED, MISPLACED("src/**")]],
@@ -153,7 +158,10 @@ const WARNINGS = {
   "a package manifest with patterns from the Git root": [nested(REQUIRES("packages/app/src/**", "packages/app/test/**")), [NESTED]],
   "a pattern that also matches from the Git root": [nested(RULES("src/**"), { "src/index.js": "text\n" }), [NESTED]],
   "a pattern for a folder that does not exist": [nested(RULES("dist/**")), [NESTED]],
-  "a package manifest without a manifest at the root": [{ ...APP, [`packages/app/${MANIFEST}`]: `${BASE}${RULES("src/**")}` }, []],
+  "a correct package manifest, without a manifest at the root": [packageOnly(RULES("packages/app/src/**")), []],
+  "a wrong pattern in a package, without a manifest at the root": [packageOnly(RULES("src/**")), [MISPLACED("src/**")]],
+  "an invalid package manifest, without a manifest at the root": [packageOnly("extra: 1\n"), [INVALID_NESTED(".ai/pakemin.yaml /extra", "unknown-top-level-key")]],
+  "a wrong pattern with two wildcards of each kind": [nested(RULES("**/src/**", "s*c/*nd*.js")), [NESTED, MISPLACED("s*c/*nd*.js")]],
   "a wrong pattern in the manifest at the root": [{ ...APP, [MANIFEST]: `${BASE}${RULES("src/**")}` }, []],
   "an ignored package manifest": [nested(RULES("src/**"), { ".gitignore": "packages/app/.ai/\n" }), []]
 };
@@ -164,6 +172,22 @@ for (const [name, [files, warnings]] of Object.entries(WARNINGS)) {
     assert.deepEqual(validate(root), { status: 0, note: files[MANIFEST] ? CHECKED : NOT_FOUND, errors: [], warnings });
   });
 }
+
+// Each of these patterns takes far longer than the limit if it is compared with the files or exception paths below.
+test("validate does not get stuck on slow patterns in a package", (t) => {
+  const name = "a".repeat(200);
+  const deep = "a/".repeat(30);
+  const slow = { "in a file name": `${"*a".repeat(9)}*b`, "in folders": `${"**/a/".repeat(9)}**/b` };
+  for (const [where, pattern] of Object.entries(slow)) {
+    const exception = (file) => `exceptions:\n  - id: exception.slow\n    rule: repository.locked\n    scope: repository\n    paths: ["${file}"]\n    reason: Test.\n    approvedBy: maintainer\n`;
+    const files = { [`packages/app/${name}`]: "text\n", [`packages/app/${deep}x`]: "text\n" };
+    const scope = `  - { id: slow, parent: repository, paths: ["${pattern}"] }\n`;
+    const root = project(t, nested(`${scope}${RULES(pattern, "src/**")}${exception(where === "in folders" ? `${deep}x` : name)}`, files));
+    const { status, stdout } = spawnSync(process.execPath, [BIN, "validate"], { cwd: root, encoding: "utf8", timeout: 20_000 });
+    assert.equal(status, 0, where);
+    assert.ok(stdout.includes(NESTED) && !stdout.includes("matches no file"), stdout);
+  }
+});
 
 test("validate does not warn about manifests in submodules or deleted manifests", (t) => {
   const root = project(t, nested(""));
