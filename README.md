@@ -86,11 +86,14 @@ pakemin check --baseline=HEAD --working-tree
 
 The report shows `"outcome": "fail"` and the command exits `1`. Change a file under `test/` as well, run `git add test`, and repeat the check: the outcome is `pass` and the exit code is `0`.
 
-`--baseline=HEAD` covers only changes that you have not committed. If you work on a branch and may have committed already, check the whole branch, with your base branch in place of `main`:
+`--baseline=HEAD` covers only changes that you have not committed. If you work on a branch and may have committed already, check the whole branch. Replace `main` with the branch you will merge into:
 
 ```text
-pakemin check --baseline=$(git merge-base main HEAD) --working-tree
+git fetch origin
+pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree
 ```
+
+If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`. Use a local `main` only in a repository without a remote, because one that is behind can hide a violation.
 
 `check` reads its rules from the baseline commit: `.ai/pakemin.yaml` and any includes it declares, not `.ai/rules/*.md`. A rule change therefore applies to later changes, not to the change that makes it, so commit your rules before checking against them. The [tutorial](docs/getting-started/tutorial.md#try-new-rules-locally) shows how to try new rules locally.
 

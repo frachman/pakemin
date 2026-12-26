@@ -16,15 +16,17 @@ const GUIDE = document("docs/getting-started/monorepo.md");
 const CI_GUIDE = document("docs/getting-started/ci.md");
 
 // Commands come from Markdown and run on the reader's machine, so only read-only checks are accepted.
-const MERGE_BASE = "$(git merge-base main HEAD)";
-const REVISION = String.raw`(?:HEAD(?:\^1)?|\$\(git merge-base main HEAD\))`;
+const MERGE_BASE = "$(git merge-base origin/main HEAD)";
+const REVISION = String.raw`(?:HEAD(?:\^1)?|\$\(git merge-base origin/main HEAD\))`;
 const CHECK_COMMAND = new RegExp(`^pakemin check(?: --(?:baseline|target)=${REVISION}| --working-tree)+$`);
 
 const MANIFEST = block("manifest");
-const LOCAL_CHECK = commandArguments(block("check"));
+const [FETCH, ...LOCAL_COMMAND] = block("check").split("\n");
+const LOCAL_CHECK = commandArguments(LOCAL_COMMAND.join("\n"));
 const UNCOMMITTED_CHECK = commandArguments(block("check-uncommitted"));
 const [CI_STEP, CI_WARNING_STEP] = ciSteps();
 const CI_CHECK = commandArguments(CI_STEP.at(-1));
+const LOCAL_MAIN_CHECK = (root) => [`--baseline=${mergeBase(root, "main")}`, "--working-tree"];
 const REGISTERED = register(MANIFEST);
 const RESULTS = results();
 const LIMITS = limits();
@@ -99,7 +101,7 @@ test("the documented command shows whether a committed manifest is valid", (t) =
   const args = commandArguments(block("validate"));
   for (const [manifest, exit] of [[MANIFEST, 0], [MANIFEST.replace('formatVersion: "0"', 'formatVersion: "9"'), 3], ["", 3], [MANIFEST.replace("type: allowed-paths", "type: allowed"), 3]]) {
     const root = repository(t, manifest);
-    assert.equal(spawnSync(process.execPath, [BIN, "check", ...args], { cwd: root, env: cleanEnvironment() }).status, exit, manifest.slice(0, 40));
+    assert.equal(run(root, args).status, exit, manifest.slice(0, 40));
   }
 });
 
@@ -110,13 +112,45 @@ test("the main command finds a committed violation and the short form does not",
   commit(root);
   assert.equal(outcome(root, UNCOMMITTED_CHECK).exit, 0);
   assert.equal(outcome(root, LOCAL_CHECK).exit, 1);
+});
 
-  // The guide's advice for commits made directly on main.
-  git(root, "update-ref", "refs/remotes/origin/main", "main");
-  git(root, "branch", "-qf", "main", "HEAD");
-  assert.equal(outcome(root, LOCAL_CHECK).exit, 0);
-  const remote = git(root, "merge-base", "origin/main", "HEAD");
-  assert.equal(outcome(root, [`--baseline=${remote}`, "--working-tree"]).exit, 1);
+test("the main command finds a violation when the local main is behind", (t) => {
+  assert.equal(FETCH, "git fetch origin");
+  const root = repository(t, MANIFEST);
+  const remote = path.join(temporary(t), "remote.git");
+  const colleague = path.join(temporary(t), "colleague");
+  git(root, "init", "-q", "--bare", remote);
+  git(root, "remote", "add", "origin", remote);
+  git(root, "push", "-q", "origin", "main");
+  git(root, "clone", "-q", "--branch", "main", remote, colleague);
+  edit(colleague, APP, APP_TEST);
+  commit(colleague);
+  git(colleague, "push", "-q", "origin", "main");
+
+  git(root, ...FETCH.split(" ").slice(1));
+  git(root, "checkout", "-q", "-B", "change", "origin/main");
+  edit(root, APP);
+  commit(root);
+  assert.equal(outcome(root, LOCAL_MAIN_CHECK(root)).exit, 0);
+  assert.equal(outcome(root, LOCAL_CHECK).exit, 1);
+});
+
+test("the main command finds a violation committed directly to main", (t) => {
+  const root = repository(t, MANIFEST);
+  git(root, "checkout", "-q", "main");
+  edit(root, APP);
+  commit(root);
+  assert.equal(outcome(root, LOCAL_MAIN_CHECK(root)).exit, 0);
+  assert.equal(outcome(root, LOCAL_CHECK).exit, 1);
+});
+
+test("the main command stops when origin/main does not exist", (t) => {
+  const root = repository(t, MANIFEST);
+  git(root, "update-ref", "-d", "refs/remotes/origin/main");
+  const result = run(root, LOCAL_CHECK);
+  assert.equal(result.status, 4);
+  assert.match(JSON.parse(result.stderr).errors[0].message, /--baseline requires a value$/);
+  assert.ok(GUIDE.includes("exits `4` with `--baseline requires a value`"));
 });
 
 test("documents that show the short form also show how to check a whole branch", () => {
@@ -124,7 +158,14 @@ test("documents that show the short form also show how to check a whole branch",
   const files = ["README.md", ...guides];
   const short = files.filter((name) => document(name).includes("--baseline=HEAD --working-tree"));
   assert.ok(short.length >= 4, short.join(", "));
-  for (const name of short) assert.ok(document(name).includes(`pakemin check --baseline=${MERGE_BASE} --working-tree`), name);
+  for (const name of short) {
+    assert.ok(document(name).includes("git fetch origin"), name);
+    assert.ok(document(name).includes(`pakemin check --baseline=${MERGE_BASE} --working-tree`), name);
+  }
+});
+
+test("the README and the CI guide show the same workflow", () => {
+  assert.equal(workflow(document("README.md")), workflow(CI_GUIDE));
 });
 
 test("only check commands are accepted from the documents", () => {
@@ -161,9 +202,9 @@ test("both CI steps return the documented exit codes", { skip: process.platform 
     const env = { ...cleanEnvironment(), PATH: `${bin}${path.delimiter}${process.env.PATH}`, PR_HEAD: git(root, "rev-parse", head) };
     git(root, "checkout", "-q", "main");
     git(root, "merge", "-q", "--no-ff", "-m", "merge", "change");
-    const run = (lines) => spawnSync("bash", ["-e", "-c", lines.join("\n")], { cwd: root, encoding: "utf8", env });
-    assert.equal(run(CI_STEP).status, step, name);
-    const warned = run(CI_WARNING_STEP);
+    const runStep = (lines) => spawnSync("bash", ["-e", "-c", lines.join("\n")], { cwd: root, encoding: "utf8", env });
+    assert.equal(runStep(CI_STEP).status, step, name);
+    const warned = runStep(CI_WARNING_STEP);
     assert.equal(warned.status, warning, `${name}, with the warning step`);
     assert.equal(warned.stdout.includes("::warning"), name === "requires review", name);
   }
@@ -196,6 +237,9 @@ const PASSING = {
   ],
   "A new submodule inside a package, such as `packages/app/lib`, passes if `.gitmodules` does not change. The check does not see the files in it.": [
     { change: (root) => nestedRepository(root, "packages/app/lib") }
+  ],
+  "A root file that the manifest lists but that does not exist yet, such as `AGENTS.md`, can be added as a submodule if `.gitmodules` does not change.": [
+    { change: (root) => nestedRepository(root, "AGENTS.md") }
   ],
   "A manifest inside a package is not read when you check from the root. The report does not mention it.": [
     { change: (root) => edit(root, APP, APP_TEST), files: STRICT_PACKAGE }
@@ -238,6 +282,7 @@ function repository(t, manifest, files = {}) {
   git(root, "init", "-q");
   git(root, "symbolic-ref", "HEAD", "refs/heads/main");
   commit(root);
+  git(root, "update-ref", "refs/remotes/origin/main", "main");
   git(root, "checkout", "-qb", "change");
   return root;
 }
@@ -255,9 +300,16 @@ function hasCaseSensitiveFiles(t) {
 }
 
 // The merge base is calculated here instead of running the documented command in a shell.
+function run(root, args) {
+  const resolved = args.map((argument) => argument.replace(MERGE_BASE, () => mergeBase(root, "origin/main")));
+  return spawnSync(process.execPath, [BIN, "check", ...resolved], { cwd: root, encoding: "utf8", env: cleanEnvironment() });
+}
+
+// Empty when the branch does not exist, as in a shell.
+function mergeBase(root, branch) { return spawnSync("git", ["merge-base", branch, "HEAD"], { cwd: root, encoding: "utf8", env: cleanEnvironment() }).stdout.trim(); }
+
 function outcome(root, args) {
-  const resolved = args.map((argument) => argument.includes(MERGE_BASE) ? argument.replace(MERGE_BASE, () => git(root, "merge-base", "main", "HEAD")) : argument);
-  const result = spawnSync(process.execPath, [BIN, "check", ...resolved], { cwd: root, encoding: "utf8", env: cleanEnvironment() });
+  const result = run(root, args);
   assert.equal(result.stderr, "");
   const violated = JSON.parse(result.stdout).evaluations.filter((evaluation) => evaluation.state === "violated").map((evaluation) => evaluation.ruleId).sort();
   return { exit: result.status, violated };
@@ -289,7 +341,14 @@ function commandArguments(command) {
   return command.match(new RegExp(`--(?:baseline|target)=${REVISION}|--working-tree`, "g"));
 }
 
-// The last step of each workflow in the CI guide. These run in a shell, so every line must be one that is known here.
+function workflow(text) {
+  const found = [...text.matchAll(/^```yaml\n(# \.github\/workflows\/pakemin\.yml\n[\s\S]*?)^```$/gm)];
+  assert.equal(found.length, 1, "the document has one workflow");
+  return found[0][1];
+}
+
+// The check step of the workflow and its variant that reports exit 2 as a warning. These run in a shell, so every line must
+// be one that is known here.
 function ciSteps() {
   const known = new Set([
     'if [ "$(git rev-parse HEAD^2)" != "$PR_HEAD" ]; then',
@@ -304,10 +363,19 @@ function ciSteps() {
     "exit 0",
     'exit "$code"'
   ]);
-  const steps = [...CI_GUIDE.matchAll(/ {8}run: \|\n((?: {10}.*\n)+)/g)].map((match) => match[1].trimEnd().split("\n").map((line) => line.trim()));
-  assert.equal(steps.length, 2, "the CI guide has two check steps");
-  for (const line of steps.flat()) assert.ok(known.has(line), `unknown line in a CI step: ${line}`);
-  return steps;
+  const { check: job, ...otherJobs } = parse(workflow(CI_GUIDE)).jobs;
+  assert.deepEqual(otherJobs, {});
+  assert.deepEqual(Object.keys(job).sort(), ["name", "runs-on", "steps", "timeout-minutes"]);
+  const variants = [...CI_GUIDE.matchAll(/^```yaml\n( +- name: [\s\S]*?)^```$/gm)];
+  assert.equal(variants.length, 1, "the CI guide has one step variant");
+
+  return [job.steps.at(-1), ...parse(variants[0][1])].map(({ run: script, ...step }) => {
+    // Another key, such as continue-on-error, could turn a failure into a success.
+    assert.deepEqual(step, { name: "Check pull request against governance", env: { PR_HEAD: "${{ github.event.pull_request.head.sha }}" } });
+    const lines = script.trimEnd().split("\n").map((line) => line.trim());
+    for (const line of lines) assert.ok(known.has(line), `unknown line in a CI step: ${JSON.stringify(line)}`);
+    return lines;
+  });
 }
 
 // Adds the documented path and rule for a new package.

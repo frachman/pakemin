@@ -73,10 +73,13 @@ Run the check from the Git root after staging your change:
 
 <!-- test: check -->
 ```text
-pakemin check --baseline=$(git merge-base main HEAD) --working-tree
+git fetch origin
+pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree
 ```
 
-This covers the commits on your branch and your uncommitted changes. Replace `main` with the branch you will merge into. If you commit directly to `main`, use `origin/main`.
+This covers the commits on your branch and your uncommitted changes. Replace `main` with the branch you will merge into. If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`.
+
+Use `git merge-base main HEAD` only in a repository without a remote. A local `main` that is behind the remote, or that you commit to directly, can hide a violation.
 
 A shorter form is enough only if you have not committed anything on the branch yet:
 
@@ -155,6 +158,7 @@ These changes exit `0`:
 - Code outside `src`, such as `packages/app/lib/index.js`, does not need tests. Letter case matters: `packages/app/Src/index.js` is also outside `src`.
 - A new package inside an allowed folder, such as `packages/app/plugins/api` or `docs/api`, does not need to be registered.
 - A new submodule inside a package, such as `packages/app/lib`, passes if `.gitmodules` does not change. The check does not see the files in it.
+- A root file that the manifest lists but that does not exist yet, such as `AGENTS.md`, can be added as a submodule if `.gitmodules` does not change.
 - A manifest inside a package is not read when you check from the root. The report does not mention it.
 - Patterns start at the Git root. `src/**` does not match `packages/app/src/index.js`.
 
