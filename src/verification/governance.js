@@ -2,7 +2,7 @@ import path from "node:path";
 
 import { git, limitMessage } from "../git.js";
 import { diagnostic, sortDiagnostics } from "../governance/diagnostics.js";
-import { commitTree, diskTree, loadGovernanceFrom, resolveGovernancePaths } from "../governance/index.js";
+import { commitTree, diskTree, validateGovernanceTree } from "../governance/index.js";
 import { checkRoot } from "./repository.js";
 import { configurationEnvelope, configurationErrors, runtimeEnvelope, runtimeError } from "./changes.js";
 
@@ -17,8 +17,8 @@ export function loadRevisions(root, repository, comparison) {
   const rootError = checkRoot(root, repository, workingTree ? [baselineTree] : [baselineTree, targetTree], workingTree);
   if (rootError) return runtimeEnvelope([rootError]);
 
-  const baseline = validate(baselineTree);
-  const target = validate(targetTree);
+  const baseline = validateGovernanceTree(baselineTree);
+  const target = validateGovernanceTree(targetTree);
   if (workingTree) {
     const untracked = findUntracked(repository, [...targetTree.used]);
     if (!untracked.ok) return untracked;
@@ -35,14 +35,6 @@ export function loadRevisions(root, repository, comparison) {
 
   const paths = new Set([...baselineTree.used, ...targetTree.used].map((file) => repository.prefix ? `${repository.prefix}/${file}` : file));
   return { ok: true, governance: baseline.governance, paths };
-}
-
-function validate(tree) {
-  const loaded = loadGovernanceFrom(tree);
-  if (!loaded.ok) return { errors: loaded.errors };
-  // An exception outside its scope passes loading but stops every later check, so reject it before it reaches a baseline.
-  const resolved = resolveGovernancePaths(loaded.governance, []);
-  return { governance: loaded.governance, errors: resolved.ok ? [] : resolved.errors };
 }
 
 function hasCode(revision, code) { return revision.errors.some((error) => error.code === code); }

@@ -4,6 +4,7 @@ import path from "node:path";
 import { ADAPTERS, CORE_CATEGORIES } from "./catalog.js";
 import { defaultAdapters } from "./adapters.js";
 import { exists, listMarkdownFiles, relative } from "./fs-utils.js";
+import { validateManifest } from "./manifest-validation.js";
 import { isExternalLink, markdownLinks } from "./markdown.js";
 import { STARTER_DOCUMENTS } from "./starter-documents.js";
 
@@ -14,6 +15,7 @@ export function validateProject(root, options = {}) {
   const requireAdapters = options.requireAdapters === true;
   const errors = [];
   const warnings = [];
+  const notes = [];
   const coreReadme = path.join(root, ".ai/README.md");
 
   if (requireCore) {
@@ -50,6 +52,11 @@ export function validateProject(root, options = {}) {
     if (exists(coreReadme)) {
       requireHeadings(root, coreReadme, ["# Portable Core", "## Categories"], errors);
     }
+
+    const manifest = validateManifest(root);
+    errors.push(...manifest.errors);
+    warnings.push(...manifest.warnings);
+    notes.push(manifest.note);
   }
 
   if (requireAdapters) {
@@ -93,7 +100,7 @@ export function validateProject(root, options = {}) {
 
   validateAdrFilenames(root, errors);
 
-  return { errors, warnings };
+  return { errors, warnings, notes };
 }
 
 function isUneditedStarter(file, template) {

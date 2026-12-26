@@ -7,14 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+`pakemin validate` now checks the rules that `pakemin check` uses. A project whose manifest is already broken can start to fail validation; read the upgrade notes.
+
 ### Added
 
+- `pakemin validate` warns when a subfolder contains a manifest that a check of the validated folder does not read, when a manifest in a subfolder is invalid, and when a pattern in it omits the subfolder path. The last two also appear if the validated folder has no manifest. These warnings do not affect the exit code.
 - [Monorepo guide](docs/getting-started/monorepo.md) with a manifest for several packages. The test suite runs its examples.
 
 ### Changed
 
+- **Breaking:** `pakemin validate` checks `.ai/pakemin.yaml` and its includes, and exits `1` if they are invalid. It exited `0` before. Projects without a manifest and `--links-only` are not affected. The results of `pakemin check` do not change.
+- `pakemin validate` prints one more line at the start of its output: `Checked .ai/pakemin.yaml`, or a line that says that no manifest was found. `--links-only` does not print it. The help text describes `validate` as `Validate local Pakemin structure, rules, and Markdown links.`
 - The CLI reference explains that patterns start at the Git root, that `check <subfolder>` evaluates the whole repository, and that a check from the root does not read manifests inside packages.
 - The README, tutorial, and CLI reference explain that `--baseline=HEAD --working-tree` covers only uncommitted changes, and show how to check a whole branch.
+
+### Upgrade notes
+
+1. Run the new version of `pakemin validate` in your project before you update CI. Each new `error:` line that names `.ai/pakemin.yaml` or one of its includes is a problem that already stops `pakemin check` with exit `3` or `4`.
+2. Repair the file. If the broken version is already in the base branch and `check` is required, follow [Add the first manifest](docs/getting-started/ci.md#add-the-first-manifest).
+3. If a script compares the whole output of `validate`, allow for the new first line.
 
 ## [0.3.1] - 2026-12-26
 

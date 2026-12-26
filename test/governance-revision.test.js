@@ -8,6 +8,9 @@ import { fileURLToPath } from "node:url";
 
 import { displayPath, listUntracked } from "../src/verification/notices.js";
 
+// Variables such as GIT_DIR, set when tests run from a Git hook, would point Git at another repository.
+for (const name of Object.keys(process.env)) if (name.toUpperCase().startsWith("GIT_")) delete process.env[name];
+
 const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bin/pakemin.js");
 const SCOPES = 'formatVersion: "0"\nscopes:\n  - id: repository\n    paths: ["**"]\n';
 const requires = (when) => `${SCOPES}rules:\n  - id: repository.source-change-requires-tests\n    type: changed-path-requires-changed-path\n    scope: repository\n    when:\n      changedPaths:\n        include: ["${when}"]\n    require:\n      changedPaths:\n        include: ["test/**"]\n`;

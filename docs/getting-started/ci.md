@@ -76,7 +76,7 @@ Notices in the report, such as `governance-changed`, never change the exit code.
 
 A pull request that adds `.ai/pakemin.yaml` exits `3` with `manifest-not-in-baseline`, because the base branch has no rules yet. The output also lists any errors in the new manifest.
 
-1. Review and merge the manifest before making `Pakemin check` a required status check.
+1. Run `pakemin validate` to find errors in the manifest before you open the pull request. Then review and merge it before making `Pakemin check` a required status check.
 2. Make the check required.
 3. Update pull requests that are already open. Rerunning their job is not enough, because it uses the old merge commit.
 
