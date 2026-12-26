@@ -257,3 +257,23 @@ test("check --help prints help without running", () => {
   assert.match(help.stdout, /Usage:/);
   assert.match(help.stdout, /pakemin check/);
 });
+
+test("check resolves revision names that contain an equals sign", () => {
+  const { root, base } = initRepo(FORBIDDEN_RULE);
+  git(root, ["branch", "rel"]);
+  write(root, "infra/production/main.tf", "resource\n");
+  const target = commitAll(root, "change");
+  git(root, ["branch", "rel=bad"]);
+
+  const asTarget = runCheck(root, ["--baseline=rel", "--target=rel=bad"]);
+  assert.equal(reportOf(asTarget).comparison.baseline, base);
+  assert.equal(reportOf(asTarget).comparison.target, target);
+  assert.equal(asTarget.status, 1);
+
+  const asBaseline = runCheck(root, ["--baseline=rel=bad", `--target=${target}`]);
+  assert.equal(reportOf(asBaseline).comparison.baseline, target);
+  assert.equal(asBaseline.status, 0);
+
+  const missing = envelopeOf(runCheck(root, ["--baseline=rel", "--target=rel=missing"]), 4);
+  assert.deepEqual(missing.errors, [{ code: "invalid-comparison", message: "target revision does not resolve: rel=missing" }]);
+});

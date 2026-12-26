@@ -314,14 +314,54 @@ Status: Completed for v0.3.0
 - `pakemin check` reads governance from the baseline commit, rejects a baseline that is not an ancestor, validates the target's governance, and reports governance changes and ignored untracked files under [Verification Contract v1](../architecture/verification-contract-v1.md). Accepted in [ADR-0015](../adr/0015-governance-revision-and-comparison-base.md).
 - Task-aware verification, merge queue baselines, and exceptions for paths with brackets remain out of scope.
 
-## Future Milestones: ADR-Gated Scope
+## Path to v1.0
 
-Status: Proposed, ADR Required
+Status: Planned. Each release, and every item marked as needing an ADR, still needs its own maintainer approval.
 
-- Design a future `pakemin upgrade` command for reconciling existing `.ai` folders with newer starter document conventions. Requires an ADR before implementation because it adds a new command surface.
-- Evaluate demand for additional vendor adapters, such as Windsurf, Zed, Continue.dev, Amazon Q Developer, or JetBrains AI Assistant. Requires an ADR before implementation, following the process used for ADR-0005.
-- Evaluate demand for additional language presets, such as PHP, C++, Swift, Kotlin, or Elixir. Requires an ADR before implementation, following the process used for ADR-0006.
-- Define written v1.0 readiness criteria, including CLI stability guarantees, minimum adapter and preset coverage, and documentation completeness. Requires an ADR before implementation because it changes versioning and stability commitments.
-- Continue real-world dogfooding and feed validated findings into future patch milestones.
+New features wait. First, show that `pakemin check` is reliable in real projects and useful to people outside this project. Then commit to stability as v1.0. The plan has no dates.
 
-None of the future milestones above are approved for implementation by being listed here. Each item gated by "Requires an ADR" needs an accepted ADR before any code or new command surface is built.
+### Now: Safe to Use Today
+
+1. **Publish v0.3.1 to npm.** Done when npm shows the version, the CI example in the README runs, and the GitHub release is published.
+2. **Offer a private way to report vulnerabilities.** Done when `SECURITY.md` is released and people outside the project can open the private report form.
+3. **Use Pakemin on its own repository, then on a second one.** Start without making the check required. The check uses the published CLI, not code from the pull request, so this follows the npm release. Done when both repositories have run it on every pull request for four weeks and every wrong result is recorded.
+
+### Next: Trusted by Others
+
+4. **Ask five people outside the project to try it.** If none of them wants to install it in their own repository, stop adding capabilities and reconsider the problem Pakemin solves.
+5. **Remove known obstacles (v0.4.0).**
+   - Faster path pattern matching.
+   - Exceptions for paths that contain `[` and `]`. ADR required; the manifest keeps `formatVersion: "0"`.
+   - Rejecting unknown options in every command. This is a breaking change, so it comes before the format freeze.
+   - Findings from items 3 and 4.
+6. **Test more environments.** Run CI on macOS and Windows, and test pull requests from forks. This comes before item 8 because the results can change what v1.0 promises.
+7. **Publish through npm trusted publishing.** GitHub Actions uploads a release candidate and a maintainer approves it.
+8. **Define the v1.0 criteria and freeze the formats (v0.5.0).** ADR required. Uses the evidence from items 3 to 6.
+
+### Later: Direction Only
+
+- v1.0.0, when every accepted criterion is met.
+- Task-aware verification with a task envelope, if users need it.
+- Creating a first manifest from the CLI, if trials show that people stop at that step.
+- A documentation site, if the README is no longer enough.
+
+### Proposed v1.0 Criteria
+
+Status: Proposed, ADR Required. The numbers can change until the ADR is accepted.
+
+- **The stability promise is written down.** It covers commands, flags, exit codes for each command, the manifest format, and the report format. It also states what is not covered, such as imports from `src/`, what can be added without a new version, the minimum Git version, and the Node.js version policy.
+- **Changing the format version does not break users.** If the manifest format gets a new version, the CLI reads the old and the new one. This does not apply while `formatVersion: "0"` is kept.
+- **The promise holds.** Two consecutive minor releases after the v0.5.0 freeze contain no breaking change, including changes to pass or fail results.
+- **No known false pass is open** outside the documented limits.
+- **It is used in practice.** The check is required for merging in at least three repositories for four weeks, and at least one of them does not belong to the maintainer.
+- **It is easy to start.** At least four of five new users make `check` fail and then pass within 15 minutes without help.
+- **Support is clear.** CI covers Linux and macOS. Windows is tested or declared unsupported. Pull requests from forks and Pakemin as a required check have been tried.
+- **Releases are traceable.** The npm package has provenance, and vulnerabilities can be reported privately.
+
+### Not Planned Now
+
+- New adapters and presets, until users ask for them.
+- `pakemin upgrade`, plugins, hosted services, and organization-wide governance distribution, until the core has proven useful.
+- An `llms.txt` file, because Pakemin has no documentation site.
+
+Any of these would need an accepted ADR before implementation.

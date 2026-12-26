@@ -5,6 +5,25 @@ All notable changes to Pakemin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.1] - 2026-12-26
+
+### Security
+
+- `pakemin check` no longer cuts option values at a second `=`. In 0.2.0 through 0.3.0, a revision name such as `rel=bad` was read as `rel`. If `rel` also existed, `check` compared the wrong revision and could report `pass`. This affects `--baseline` and `--target`. The documented CI workflow, which uses `HEAD^1` and `HEAD`, is not affected.
+
+### Fixed
+
+- Option values that contain `=`, such as `--target=feature=one`, are now read in full by every command.
+
+### Added
+
+- `SECURITY.md` explains which versions receive security fixes and how to report a vulnerability privately.
+
+### Changed
+
+- The roadmap describes the planned path to v1.0.
+- CI skips draft pull requests and runs when a pull request is marked ready for review.
+
 ## [0.3.0] - 2026-12-25
 
 `pakemin check` now takes its rules from the baseline commit, so a change cannot loosen a rule to pass its own check. This changes results and output for some users; read the upgrade notes before updating CI.

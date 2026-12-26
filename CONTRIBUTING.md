@@ -52,6 +52,10 @@ git checkout -b v0.1.2
 
 Do not push release-bound changes directly to `master` without maintainer approval. `master` represents the latest stable public state.
 
+## Reporting Security Issues
+
+Do not open a public issue or pull request for a vulnerability. Follow [SECURITY.md](SECURITY.md).
+
 ## Commit Expectations
 
 - Write meaningful commit messages that describe the logical change.
@@ -61,6 +65,7 @@ Do not push release-bound changes directly to `master` without maintainer approv
 ## Pull Request Expectations
 
 - Open pull requests against the appropriate version branch, not directly against `master` for release-bound work.
+- Open pull requests as drafts. CI skips drafts, so run the checks above locally and mark the pull request ready for review when it is complete.
 - Ensure `npm test` and `npm run validate` pass before requesting review.
 - Keep documentation changes scoped to their stated milestone.
 - Include documentation for every behavior change in the same pull request, or explain why the documentation does not need to change.

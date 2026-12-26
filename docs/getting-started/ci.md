@@ -25,7 +25,7 @@ jobs:
           package-manager-cache: false
 
       - name: Install Pakemin
-        run: npm install --global --ignore-scripts pakemin@0.3.0
+        run: npm install --global --ignore-scripts pakemin@0.3.1
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -141,4 +141,4 @@ Approving a pull request does not change exit `2`: a rerun returns the same resu
 
 ## Upgrade from v0.2.x
 
-The v0.2.3 workflow, which checks out the base before running `check`, keeps working with v0.3.0. If you keep it, add the `types` line from the workflow above. Before changing the version, run `pakemin check --baseline=HEAD --target=HEAD` with v0.3.0 on your default branch and repair any errors. See [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0).
+The v0.2.3 workflow, which checks out the base before running `check`, keeps working with v0.3.1. If you keep it, add the `types` line from the workflow above. Before changing the version, run `pakemin check --baseline=HEAD --target=HEAD` with v0.3.1 on your default branch and repair any errors. See [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0).

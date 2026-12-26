@@ -6,11 +6,11 @@ export function parseOptions(args) {
   for (const arg of args) {
     if (arg.startsWith("--")) {
       const option = arg.slice(2);
-      const [key, value] = option.split("=", 2);
-      if (value !== undefined) {
-        values[key] = value;
+      const separator = option.indexOf("=");
+      if (separator === -1) {
+        flags.add(option);
       } else {
-        flags.add(key);
+        values[option.slice(0, separator)] = option.slice(separator + 1);
       }
     } else {
       positionals.push(arg);
