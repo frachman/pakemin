@@ -10,6 +10,10 @@ List the checks you ran:
 - [ ] `npm run validate`
 - [ ] `node ./bin/pakemin.js validate examples/saas-reference-repository --adapters`
 - [ ] Manual CLI smoke test, if behavior changed
+- [ ] New tests fail without the fix or rule they cover. Describe how you checked.
+- [ ] Exit codes match the latest npm release, or every difference is in `CHANGELOG.md`.
+
+See [Requirements for Changes](https://github.com/frachman/pakemin/blob/master/docs/development/testing.md#requirements-for-changes).
 
 ## Scope
 

@@ -322,8 +322,8 @@ New features wait. First, show that `pakemin check` is reliable in real projects
 
 ### Now: Safe to Use Today
 
-1. **Publish v0.3.1 to npm.** Done when npm shows the version, the CI example in the README runs, and the GitHub release is published.
-2. **Offer a private way to report vulnerabilities.** Done when `SECURITY.md` is released and people outside the project can open the private report form.
+1. **Publish v0.3.1 to npm.** Status: Completed. Done when npm shows the version, the CI example in the README runs, and the GitHub release is published.
+2. **Offer a private way to report vulnerabilities.** Status: Completed. Done when `SECURITY.md` is released and people outside the project can open the private report form.
 3. **Use Pakemin on its own repository, then on a second one.** Start without making the check required. The check uses the published CLI, not code from the pull request, so this follows the npm release. Done when both repositories have run it on every pull request for four weeks and every wrong result is recorded.
 
 ### Next: Trusted by Others
@@ -333,6 +333,7 @@ New features wait. First, show that `pakemin check` is reliable in real projects
    - Faster path pattern matching.
    - Exceptions for paths that contain `[` and `]`. ADR required; the manifest keeps `formatVersion: "0"`.
    - Rejecting unknown options in every command. This is a breaking change, so it comes before the format freeze.
+   - `pakemin validate` checks `.ai/pakemin.yaml` and warns about nested manifests and patterns that miss their subfolder.
    - Findings from items 3 and 4.
 6. **Test more environments.** Run CI on macOS and Windows, and test pull requests from forks. This comes before item 8 because the results can change what v1.0 promises.
 7. **Publish through npm trusted publishing.** GitHub Actions uploads a release candidate and a maintainer approves it.
@@ -342,6 +343,7 @@ New features wait. First, show that `pakemin check` is reliable in real projects
 
 - v1.0.0, when every accepted criterion is met.
 - Task-aware verification with a task envelope, if users need it.
+- One rule that requires tests in the same package, if monorepo users need it. Until then, the [monorepo guide](../getting-started/monorepo.md) uses one rule for each package.
 - Creating a first manifest from the CLI, if trials show that people stop at that step.
 - A documentation site, if the README is no longer enough.
 
