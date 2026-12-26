@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The CLI reference explains that patterns start at the Git root, that `check <subfolder>` evaluates the whole repository, and that a check from the root does not read manifests inside packages.
+- The README, tutorial, and CLI reference explain that `--baseline=HEAD --working-tree` covers only uncommitted changes, and show how to check a whole branch.
 
 ## [0.3.1] - 2026-12-26
 

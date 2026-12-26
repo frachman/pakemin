@@ -11,14 +11,23 @@ import { parse, stringify } from "yaml";
 // The manifest, commands, and expected results come from the documents, so an example that stops working fails here.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const BIN = path.join(ROOT, "bin/pakemin.js");
-const GUIDE = fs.readFileSync(path.join(ROOT, "docs/getting-started/monorepo.md"), "utf8").replaceAll("\r\n", "\n");
-const CI_GUIDE = fs.readFileSync(path.join(ROOT, "docs/getting-started/ci.md"), "utf8");
+const document = (name) => fs.readFileSync(path.join(ROOT, name), "utf8").replaceAll("\r\n", "\n");
+const GUIDE = document("docs/getting-started/monorepo.md");
+const CI_GUIDE = document("docs/getting-started/ci.md");
+
+// Commands come from Markdown and run on the reader's machine, so only read-only checks are accepted.
+const MERGE_BASE = "$(git merge-base main HEAD)";
+const REVISION = String.raw`(?:HEAD(?:\^1)?|\$\(git merge-base main HEAD\))`;
+const CHECK_COMMAND = new RegExp(`^pakemin check(?: --(?:baseline|target)=${REVISION}| --working-tree)+$`);
 
 const MANIFEST = block("manifest");
 const LOCAL_CHECK = commandArguments(block("check"));
-const CI_CHECK = commandArguments(CI_GUIDE.match(/pakemin check --baseline=HEAD\^1 .*/)[0]);
+const UNCOMMITTED_CHECK = commandArguments(block("check-uncommitted"));
+const [CI_STEP, CI_WARNING_STEP] = ciSteps();
+const CI_CHECK = commandArguments(CI_STEP.at(-1));
 const REGISTERED = register(MANIFEST);
 const RESULTS = results();
+const LIMITS = limits();
 
 const APP = "packages/app/src/index.js";
 const APP_TEST = "packages/app/test/index.js";
@@ -38,10 +47,15 @@ const SCENARIOS = {
   "Only the registration of `packages/api`": { change: (root) => write(root, { ".ai/pakemin.yaml": REGISTERED }) },
   "New `packages/api` with tests, after the registration is merged": { manifest: REGISTERED, change: (root) => write(root, API_WITH_TESTS) },
   "New `packages/api` without tests, after the registration is merged": { manifest: REGISTERED, change: (root) => write(root, API) },
+  "Ordinary changes in `docs` and `.github/workflows`": { change: (root) => { edit(root, "docs/README.md", ".github/workflows/ci.yml"); write(root, { "docs/new.md": "new\n" }); } },
   "`packages/app` replaced by a symlink": { change: (root) => { write(root, { "docs/app/src/index.js": "new\n" }); link(root, "../docs/app", "packages/app"); } },
   "`packages/app` replaced by a submodule": { change: (root) => submodule(root, "packages/app") },
   "`packages/app/src` replaced by a symlink, with changed tests": { change: (root) => { write(root, { "docs/src/index.js": "new\n" }); link(root, "../../docs/src", "packages/app/src"); edit(root, APP_TEST); } },
   "`packages/app/test` replaced by a symlink, with changed source": { change: (root) => { edit(root, APP); link(root, "../../docs", "packages/app/test"); } },
+  "`docs` replaced by a symlink": { change: (root) => link(root, "packages/app", "docs") },
+  "`docs` replaced by a submodule": { change: (root) => submodule(root, "docs") },
+  "`.github` replaced by a symlink": { change: (root) => link(root, "docs", ".github") },
+  "`.ai` replaced by a symlink": { change: (root) => { write(root, { "docs/ai/pakemin.yaml": MANIFEST }); link(root, "docs/ai", ".ai"); } },
   "New symlink `tools` at the repository root": { change: (root) => link(root, "docs", "tools") },
   "Only source in `packages/app`, and its rule removed in the same change": { change: (root) => { edit(root, APP); write(root, { ".ai/pakemin.yaml": without(MANIFEST, "app.source-change-requires-tests") }); } },
   "Only source in `packages/app`, and `packages/app/.ai/pakemin.yaml` without rules": { change: (root) => { edit(root, APP); write(root, { "packages/app/.ai/pakemin.yaml": NO_RULES }); } }
@@ -69,14 +83,14 @@ test("replacing the packages folder or adding a linked package fails too", (t) =
   const parent = (root) => { write(root, { "docs/app/src/index.js": "new\n" }); link(root, "docs", "packages"); };
   assert.deepEqual(check(t, MANIFEST, parent), { exit: 1, violated: ["repository.known-packages"] });
   assert.deepEqual(check(t, without(MANIFEST, "repository.known-packages"), parent), { exit: 0, violated: [] });
-  assert.deepEqual(check(t, REGISTERED, (root) => link(root, "app", "packages/api")), { exit: 1, violated: ["repository.packages-are-folders"] });
+  assert.deepEqual(check(t, REGISTERED, (root) => link(root, "app", "packages/api")), { exit: 1, violated: ["repository.no-replaced-folders"] });
 });
 
 test("the reasons given for each rule hold", (t) => {
   const passes = { exit: 0, violated: [] };
   const tools = (root) => link(root, "docs", "tools");
   assert.deepEqual(check(t, MANIFEST.replace('- "package.json"', '- "*"'), tools), passes, "`*` allows a symlink at the root");
-  assert.deepEqual(check(t, MANIFEST, (root) => write(root, { "packages/README.md": "new\n" })).violated, ["repository.known-packages", "repository.packages-are-folders"]);
+  assert.deepEqual(check(t, MANIFEST, (root) => write(root, { "packages/README.md": "new\n" })).violated, ["repository.known-packages", "repository.no-replaced-folders"]);
   assert.deepEqual(check(t, MANIFEST.replaceAll("packages/app/", "packages/*/"), (root) => edit(root, APP, WEB_TEST)), passes, "one rule for all packages accepts tests from any package");
   assert.deepEqual(check(t, without(REGISTERED, "api.source-change-requires-tests"), (root) => write(root, API)), passes, "a path without a rule does not require tests");
 });
@@ -85,78 +99,215 @@ test("the documented command shows whether a committed manifest is valid", (t) =
   const args = commandArguments(block("validate"));
   for (const [manifest, exit] of [[MANIFEST, 0], [MANIFEST.replace('formatVersion: "0"', 'formatVersion: "9"'), 3], ["", 3], [MANIFEST.replace("type: allowed-paths", "type: allowed"), 3]]) {
     const root = repository(t, manifest);
-    assert.equal(spawnSync(process.execPath, [BIN, ...args], { cwd: root }).status, exit, manifest.slice(0, 40));
+    assert.equal(spawnSync(process.execPath, [BIN, "check", ...args], { cwd: root, env: cleanEnvironment() }).status, exit, manifest.slice(0, 40));
   }
 });
 
-// These changes pass. The guide lists them as limits, so a change in behavior must also change the guide.
-test("documented limits of the monorepo manifest", (t) => {
-  const passes = { exit: 0, violated: [] };
-  const removed = (root) => { edit(root, APP); fs.rmSync(path.join(root, APP_TEST)); };
-  assert.deepEqual(check(t, MANIFEST, removed), passes, "a deleted test counts as a changed test");
-  const moved = (root) => { edit(root, APP); move(root, APP_TEST, "packages/app-web/test/moved.js"); };
-  assert.deepEqual(check(t, MANIFEST, moved), passes, "a moved test counts as a changed test");
+test("the main command finds a committed violation and the short form does not", (t) => {
+  const root = repository(t, MANIFEST);
+  edit(root, APP);
+  assert.equal(outcome(root, UNCOMMITTED_CHECK).exit, 1);
+  commit(root);
+  assert.equal(outcome(root, UNCOMMITTED_CHECK).exit, 0);
+  assert.equal(outcome(root, LOCAL_CHECK).exit, 1);
 
-  const linked = (root) => { edit(root, APP); link(root, "../../../docs", "packages/app/test/unit"); };
-  assert.deepEqual(check(t, MANIFEST, linked), passes, "a symlink inside the test folder counts as a changed test");
-  assert.deepEqual(check(t, MANIFEST, (root) => write(root, { "packages/app/lib/index.js": "new\n" })), passes, "code outside src does not need a test");
-
-  const strict = { "packages/app/.ai/pakemin.yaml": `${NO_RULES}rules:\n  - id: app.locked\n    type: forbidden-paths\n    scope: repository\n    paths: ["packages/app/**"]\n` };
-  assert.deepEqual(check(t, MANIFEST, (root) => edit(root, APP, APP_TEST), strict), passes, "a manifest inside a package is not read");
-
-  const unprefixed = MANIFEST.replace('include: ["packages/app/src/**"]', 'include: ["src/**"]');
-  assert.notEqual(unprefixed, MANIFEST);
-  assert.deepEqual(check(t, unprefixed, (root) => edit(root, APP)), passes, "patterns start at the Git root");
+  // The guide's advice for commits made directly on main.
+  git(root, "update-ref", "refs/remotes/origin/main", "main");
+  git(root, "branch", "-qf", "main", "HEAD");
+  assert.equal(outcome(root, LOCAL_CHECK).exit, 0);
+  const remote = git(root, "merge-base", "origin/main", "HEAD");
+  assert.equal(outcome(root, [`--baseline=${remote}`, "--working-tree"]).exit, 1);
 });
 
-// Runs the local command before the commit and the CI command after it. Both must agree.
+test("documents that show the short form also show how to check a whole branch", () => {
+  const guides = ["docs/getting-started", "docs/reference"].flatMap((folder) => fs.readdirSync(path.join(ROOT, folder)).filter((name) => name.endsWith(".md")).map((name) => `${folder}/${name}`));
+  const files = ["README.md", ...guides];
+  const short = files.filter((name) => document(name).includes("--baseline=HEAD --working-tree"));
+  assert.ok(short.length >= 4, short.join(", "));
+  for (const name of short) assert.ok(document(name).includes(`pakemin check --baseline=${MERGE_BASE} --working-tree`), name);
+});
+
+test("only check commands are accepted from the documents", () => {
+  for (const command of ["pakemin init /tmp/x --force", "pakemin check /tmp/x --working-tree", "pakemin check --baseline=HEAD --working-tree; touch x", "pakemin check --baseline=$(touch x) --working-tree", "pakemin check --baseline=HEAD --working-tree\npakemin init x", "git status"]) {
+    assert.throws(() => commandArguments(command), /not an accepted check command/, command);
+  }
+});
+
+test("Git variables from the caller do not reach the example repositories", (t) => {
+  const previous = process.env.GIT_DIR;
+  process.env.GIT_DIR = path.join(os.tmpdir(), "pakemin-missing-git-dir");
+  try {
+    assert.equal(check(t, MANIFEST, (root) => edit(root, APP)).exit, 1);
+  } finally {
+    if (previous === undefined) delete process.env.GIT_DIR; else process.env.GIT_DIR = previous;
+  }
+});
+
+test("both CI steps return the documented exit codes", { skip: process.platform === "win32" }, (t) => {
+  const review = `${NO_RULES}${CI_GUIDE.match(/```yaml\n(rules:\n[\s\S]*?)```/)[1]}`;
+  const cases = [
+    { name: "pass", manifest: MANIFEST, change: (root) => edit(root, APP, APP_TEST), step: 0, warning: 0 },
+    { name: "fail", manifest: MANIFEST, change: (root) => edit(root, APP), step: 1, warning: 1 },
+    { name: "requires review", manifest: review, change: (root) => fs.appendFileSync(path.join(root, ".ai/pakemin.yaml"), "# note\n"), step: 2, warning: 0 },
+    { name: "invalid manifest", manifest: MANIFEST, change: (root) => write(root, { ".ai/pakemin.yaml": "" }), step: 3, warning: 3 },
+    { name: "not the pull request", manifest: MANIFEST, change: (root) => edit(root, APP, APP_TEST), head: "main", step: 4, warning: 4 }
+  ];
+  const bin = temporary(t);
+  fs.writeFileSync(path.join(bin, "pakemin"), `#!/bin/sh\nexec "${process.execPath}" "${BIN}" "$@"\n`, { mode: 0o755 });
+  for (const { name, manifest, change, head = "change", step, warning } of cases) {
+    const root = repository(t, manifest);
+    change(root);
+    commit(root);
+    const env = { ...cleanEnvironment(), PATH: `${bin}${path.delimiter}${process.env.PATH}`, PR_HEAD: git(root, "rev-parse", head) };
+    git(root, "checkout", "-q", "main");
+    git(root, "merge", "-q", "--no-ff", "-m", "merge", "change");
+    const run = (lines) => spawnSync("bash", ["-e", "-c", lines.join("\n")], { cwd: root, encoding: "utf8", env });
+    assert.equal(run(CI_STEP).status, step, name);
+    const warned = run(CI_WARNING_STEP);
+    assert.equal(warned.status, warning, `${name}, with the warning step`);
+    assert.equal(warned.stdout.includes("::warning"), name === "requires review", name);
+  }
+});
+
+const UNPREFIXED = MANIFEST.replace('include: ["packages/app/src/**"]', 'include: ["src/**"]');
+const STRICT_PACKAGE = { "packages/app/.ai/pakemin.yaml": `${NO_RULES}rules:\n  - id: app.locked\n    type: forbidden-paths\n    scope: repository\n    paths: ["packages/app/**"]\n` };
+
+// One entry for each point in the guide's limits, with the exact text. Every change passes, so a change in behavior or in
+// the text must also change the other.
+const PASSING = {
+  "Deleting a test or moving it to another package counts as a test change.": [
+    { change: (root) => { edit(root, APP); fs.rmSync(path.join(root, APP_TEST)); } },
+    { change: (root) => { edit(root, APP); move(root, APP_TEST, "packages/app-web/test/moved.js"); } }
+  ],
+  "Moving source into the test folder of the same package, such as `packages/app/test/moved.js`, counts as a test change.": [
+    { change: (root) => move(root, APP, "packages/app/test/moved.js") }
+  ],
+  "Adding a symlink or submodule inside a test folder, such as `packages/app/test/unit`, counts as a test change.": [
+    { change: (root) => { edit(root, APP); link(root, "../../../docs", "packages/app/test/unit"); } },
+    { change: (root) => { edit(root, APP); nestedRepository(root, "packages/app/test/unit"); } }
+  ],
+  "Code outside `src`, such as `packages/app/lib/index.js`, does not need tests. Letter case matters: `packages/app/Src/index.js` is also outside `src`.": [
+    { change: (root) => write(root, { "packages/app/lib/index.js": "new\n" }) },
+    { change: (root) => write(root, { "packages/app/Src/index.js": "new\n" }), caseSensitive: true }
+  ],
+  "A new package inside an allowed folder, such as `packages/app/plugins/api` or `docs/api`, does not need to be registered.": [
+    { change: (root) => write(root, { "packages/app/plugins/api/package.json": "{}\n", "packages/app/plugins/api/src/index.js": "new\n" }) },
+    { change: (root) => write(root, { "docs/api/package.json": "{}\n", "docs/api/src/index.js": "new\n" }) }
+  ],
+  "A new submodule inside a package, such as `packages/app/lib`, passes if `.gitmodules` does not change. The check does not see the files in it.": [
+    { change: (root) => nestedRepository(root, "packages/app/lib") }
+  ],
+  "A manifest inside a package is not read when you check from the root. The report does not mention it.": [
+    { change: (root) => edit(root, APP, APP_TEST), files: STRICT_PACKAGE }
+  ],
+  "Patterns start at the Git root. `src/**` does not match `packages/app/src/index.js`.": [
+    { change: (root) => edit(root, APP), manifest: UNPREFIXED }
+  ]
+};
+
+test("every documented limit has a case", () => {
+  assert.deepEqual([...LIMITS].sort(), Object.keys(PASSING).sort());
+  assert.notEqual(UNPREFIXED, MANIFEST);
+});
+
+for (const [limit, cases] of Object.entries(PASSING)) {
+  test(`monorepo guide limit: ${limit}`, (t) => {
+    for (const { change, manifest = MANIFEST, files, caseSensitive } of cases) {
+      if (caseSensitive && !hasCaseSensitiveFiles(t)) continue;
+      assert.deepEqual(check(t, manifest, change, files), { exit: 0, violated: [] });
+    }
+  });
+}
+
+// Runs the local command before and after the commit, and the CI command after it. All must agree.
 function check(t, manifest, change, files = {}) {
   const root = repository(t, manifest, files);
   change(root);
   git(root, "add", "-A");
   const local = outcome(root, LOCAL_CHECK);
   commit(root);
+  assert.deepEqual(outcome(root, LOCAL_CHECK), local);
   assert.deepEqual(outcome(root, CI_CHECK), local);
   return local;
 }
 
 function repository(t, manifest, files = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "pakemin-monorepo-"));
-  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  write(root, { ".ai/pakemin.yaml": manifest, "package.json": "{}\n", "docs/README.md": "docs\n", ...files });
+  const root = temporary(t);
+  write(root, { ".ai/pakemin.yaml": manifest, "package.json": "{}\n", "docs/README.md": "docs\n", ".github/workflows/ci.yml": "name: CI\n", ...files });
   for (const name of ["app", "app-web"]) for (const folder of ["src", "test"]) write(root, { [`packages/${name}/${folder}/index.js`]: `${name} ${folder}\n`.repeat(20) });
   git(root, "init", "-q");
+  git(root, "symbolic-ref", "HEAD", "refs/heads/main");
   commit(root);
+  git(root, "checkout", "-qb", "change");
   return root;
 }
 
+function temporary(t) {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), "pakemin-monorepo-"));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  return directory;
+}
+
+function hasCaseSensitiveFiles(t) {
+  const directory = temporary(t);
+  fs.writeFileSync(path.join(directory, "a"), "");
+  return !fs.existsSync(path.join(directory, "A"));
+}
+
+// The merge base is calculated here instead of running the documented command in a shell.
 function outcome(root, args) {
-  const result = spawnSync(process.execPath, [BIN, ...args], { cwd: root, encoding: "utf8" });
+  const resolved = args.map((argument) => argument.includes(MERGE_BASE) ? argument.replace(MERGE_BASE, () => git(root, "merge-base", "main", "HEAD")) : argument);
+  const result = spawnSync(process.execPath, [BIN, "check", ...resolved], { cwd: root, encoding: "utf8", env: cleanEnvironment() });
   assert.equal(result.stderr, "");
   const violated = JSON.parse(result.stdout).evaluations.filter((evaluation) => evaluation.state === "violated").map((evaluation) => evaluation.ruleId).sort();
   return { exit: result.status, violated };
 }
 
-function block(name) {
+function marked(name) {
   const [, ...found] = GUIDE.split(`<!-- test: ${name} -->\n`);
   assert.equal(found.length, 1, `the guide has one "${name}" marker`);
-  return found[0].match(/^```\w+\n([\s\S]*?)\n```/)[1];
+  return found[0];
 }
+
+function block(name) { return marked(name).match(/^```\w+\n([\s\S]*?)\n```/)[1]; }
 
 function results() {
-  const [, ...found] = GUIDE.split("<!-- test: results -->\n");
-  assert.equal(found.length, 1, 'the guide has one "results" marker');
-  const [, , ...rows] = found[0].split("\n\n")[0].trim().split("\n");
-  return new Map(rows.map((row) => {
+  const [, , ...rows] = marked("results").split("\n\n")[0].trim().split("\n");
+  const found = new Map();
+  for (const row of rows) {
     const [change, exit, rules] = row.split("|").slice(1, -1).map((cell) => cell.trim());
-    return [change, { exit: Number(exit.replaceAll("`", "")), rules: rules === "-" ? [] : rules.replaceAll("`", "").split(", ").sort() }];
-  }));
+    assert.ok(!found.has(change), `the results table lists "${change}" once`);
+    found.set(change, { exit: Number(exit.replaceAll("`", "")), rules: rules === "-" ? [] : rules.replaceAll("`", "").split(", ").sort() });
+  }
+  return found;
 }
 
+function limits() { return marked("limits").split("\n\n")[0].trim().split("\n").map((line) => line.replace(/^- /, "")); }
+
 function commandArguments(command) {
-  const [name, ...args] = command.trim().split(/\s+/);
-  assert.equal(name, "pakemin");
-  return args;
+  assert.ok(CHECK_COMMAND.test(command) && !command.includes("\n"), `not an accepted check command: ${command}`);
+  return command.match(new RegExp(`--(?:baseline|target)=${REVISION}|--working-tree`, "g"));
+}
+
+// The last step of each workflow in the CI guide. These run in a shell, so every line must be one that is known here.
+function ciSteps() {
+  const known = new Set([
+    'if [ "$(git rev-parse HEAD^2)" != "$PR_HEAD" ]; then',
+    'echo "::error title=Pakemin::HEAD is not the merge commit of this pull request."',
+    "exit 4",
+    "fi",
+    "pakemin check --baseline=HEAD^1 --target=HEAD",
+    "code=0",
+    "pakemin check --baseline=HEAD^1 --target=HEAD || code=$?",
+    'if [ "$code" -eq 2 ]; then',
+    'echo "::warning title=Pakemin::Human review required. See the report in this log."',
+    "exit 0",
+    'exit "$code"'
+  ]);
+  const steps = [...CI_GUIDE.matchAll(/ {8}run: \|\n((?: {10}.*\n)+)/g)].map((match) => match[1].trimEnd().split("\n").map((line) => line.trim()));
+  assert.equal(steps.length, 2, "the CI guide has two check steps");
+  for (const line of steps.flat()) assert.ok(known.has(line), `unknown line in a CI step: ${line}`);
+  return steps;
 }
 
 // Adds the documented path and rule for a new package.
@@ -183,11 +334,16 @@ function link(root, target, name) {
   fs.symlinkSync(target, path.join(root, name), "dir");
 }
 
-// Git stages a nested repository as a submodule only when the index has no files below its path.
 function submodule(root, name) {
+  // Git stages a nested repository as a submodule only when the index has no files below its path.
   git(root, "rm", "-rq", "--cached", name);
   fs.rmSync(path.join(root, name), { recursive: true });
-  write(root, { [`${name}/src/index.js`]: "new\n", ".gitmodules": `[submodule "${name}"]\n\tpath = ${name}\n\turl = https://example.com/app.git\n` });
+  nestedRepository(root, name);
+  write(root, { ".gitmodules": `[submodule "${name}"]\n\tpath = ${name}\n\turl = https://example.com/app.git\n` });
+}
+
+function nestedRepository(root, name) {
+  write(root, { [`${name}/src/index.js`]: "new\n" });
   git(path.join(root, name), "init", "-q");
   commit(path.join(root, name));
 }
@@ -205,6 +361,10 @@ function commit(root) {
 }
 
 function git(cwd, ...args) {
-  const result = spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd, encoding: "utf8" });
+  const result = spawnSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd, encoding: "utf8", env: cleanEnvironment() });
   assert.equal(result.status, 0, `git ${args.join(" ")}: ${result.stderr}`);
+  return result.stdout.trim();
 }
+
+// Variables such as GIT_DIR, set when tests run from a Git hook, would point these commands at another repository.
+function cleanEnvironment() { return Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.toUpperCase().startsWith("GIT_"))); }

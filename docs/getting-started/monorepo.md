@@ -28,10 +28,10 @@ rules:
       - "docs/**"
       - "packages/app/**"
       - "packages/app-web/**"
-  - id: repository.packages-are-folders
+  - id: repository.no-replaced-folders
     type: forbidden-paths
     scope: repository
-    paths: ["packages/*", "packages/*/src", "packages/*/test"]
+    paths: [".ai", ".github", "docs", "packages/*", "packages/*/src", "packages/*/test"]
   - id: app.source-change-requires-tests
     type: changed-path-requires-changed-path
     scope: repository
@@ -52,11 +52,11 @@ rules:
         include: ["packages/app-web/test/**"]
 ```
 
-- **`repository.known-packages`** lists every file and folder that may change. A new package fails until you register it. List root files by name instead of using `*`, because `*` also allows a new symlink or submodule at the root.
-- **`repository.packages-are-folders`** stops a change from replacing a package, or its `src` or `test` folder, with a symlink or submodule. Without this rule, the deleted tests would count as changed tests. The rule also rejects files directly in `packages/`, such as `packages/README.md`.
+- **`repository.known-packages`** lists every file and folder that may change. A new folder directly in `packages/` fails until you register it. List root files by name instead of using `*`, because `*` also allows a new symlink or submodule at the root.
+- **`repository.no-replaced-folders`** stops a change from replacing a listed folder with a symlink or submodule. It is needed because `docs/**` also matches `docs` itself, not only the files in it. For a package, the deleted tests would even count as changed tests. The rule also rejects `.ai` as a symlink, which Pakemin otherwise supports, and files directly in `packages/`, such as `packages/README.md`. When you allow another folder, add it here too.
 - **One rule for each package** keeps tests in the right place. A single rule with `packages/*/src/**` and `packages/*/test/**` would accept tests from any package.
 
-Replace `docs/**` and the root files with the paths in your repository. Keep the list short: only the packages need tests, so code in other allowed folders can change without them.
+Replace `docs/**` and the root files with the paths in your repository. Keep the list short: only the packages need tests, so code in other allowed folders can change without them. Changes to `.github/**` also pass, including changes to the workflow that runs this check. Protect `.github/` and `.ai/` with [code owners](ci.md#require-human-review).
 
 Commit the manifest, then check that it is valid. Exit `0` means it can be used, and exit `3` lists what to repair:
 
@@ -73,8 +73,19 @@ Run the check from the Git root after staging your change:
 
 <!-- test: check -->
 ```text
+pakemin check --baseline=$(git merge-base main HEAD) --working-tree
+```
+
+This covers the commits on your branch and your uncommitted changes. Replace `main` with the branch you will merge into. If you commit directly to `main`, use `origin/main`.
+
+A shorter form is enough only if you have not committed anything on the branch yet:
+
+<!-- test: check-uncommitted -->
+```text
 pakemin check --baseline=HEAD --working-tree
 ```
+
+It compares with your last commit, so a violation passes as soon as it is committed.
 
 To run it on pull requests, see [Run Pakemin in CI](ci.md). That guide also explains how to require review for rule changes.
 
@@ -118,22 +129,32 @@ After it is merged, add the package in the next pull request. A new root file ne
 | Only the registration of `packages/api` | `0` | - |
 | New `packages/api` with tests, after the registration is merged | `0` | - |
 | New `packages/api` without tests, after the registration is merged | `1` | `api.source-change-requires-tests` |
-| `packages/app` replaced by a symlink | `1` | `repository.packages-are-folders` |
-| `packages/app` replaced by a submodule | `1` | `repository.known-packages`, `repository.packages-are-folders` |
-| `packages/app/src` replaced by a symlink, with changed tests | `1` | `repository.packages-are-folders` |
-| `packages/app/test` replaced by a symlink, with changed source | `1` | `repository.packages-are-folders` |
+| Ordinary changes in `docs` and `.github/workflows` | `0` | - |
+| `packages/app` replaced by a symlink | `1` | `repository.no-replaced-folders` |
+| `packages/app` replaced by a submodule | `1` | `repository.known-packages`, `repository.no-replaced-folders` |
+| `packages/app/src` replaced by a symlink, with changed tests | `1` | `repository.no-replaced-folders` |
+| `packages/app/test` replaced by a symlink, with changed source | `1` | `repository.no-replaced-folders` |
+| `docs` replaced by a symlink | `1` | `repository.no-replaced-folders` |
+| `docs` replaced by a submodule | `1` | `repository.known-packages`, `repository.no-replaced-folders` |
+| `.github` replaced by a symlink | `1` | `repository.no-replaced-folders` |
+| `.ai` replaced by a symlink | `1` | `repository.no-replaced-folders` |
 | New symlink `tools` at the repository root | `1` | `repository.known-packages` |
 | Only source in `packages/app`, and its rule removed in the same change | `1` | `app.source-change-requires-tests` |
 | Only source in `packages/app`, and `packages/app/.ai/pakemin.yaml` without rules | `1` | `app.source-change-requires-tests` |
 
-In these examples, the symlinks point to `docs/`, which the manifest allows. If a change also breaks other rules, the report lists those too.
+In these examples, the symlinks point to folders that the manifest allows. If a change also breaks other rules, the report lists those too.
 
 ## Limits
 
 These changes exit `0`:
 
-- Deleting a test, moving it to another package, or adding a symlink inside a test folder, such as `packages/app/test/unit`, counts as a test change.
-- Code outside `src`, such as `packages/app/lib/index.js`, does not need tests.
+<!-- test: limits -->
+- Deleting a test or moving it to another package counts as a test change.
+- Moving source into the test folder of the same package, such as `packages/app/test/moved.js`, counts as a test change.
+- Adding a symlink or submodule inside a test folder, such as `packages/app/test/unit`, counts as a test change.
+- Code outside `src`, such as `packages/app/lib/index.js`, does not need tests. Letter case matters: `packages/app/Src/index.js` is also outside `src`.
+- A new package inside an allowed folder, such as `packages/app/plugins/api` or `docs/api`, does not need to be registered.
+- A new submodule inside a package, such as `packages/app/lib`, passes if `.gitmodules` does not change. The check does not see the files in it.
 - A manifest inside a package is not read when you check from the root. The report does not mention it.
 - Patterns start at the Git root. `src/**` does not match `packages/app/src/index.js`.
 
