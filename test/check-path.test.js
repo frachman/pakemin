@@ -6,6 +6,9 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+// Variables such as GIT_DIR, set when tests run from a Git hook, would point Git at another repository.
+for (const name of Object.keys(process.env)) if (name.toUpperCase().startsWith("GIT_")) delete process.env[name];
+
 const BIN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../bin/pakemin.js");
 const LOOSE = 'formatVersion: "0"\nscopes:\n  - id: repository\n    paths: ["**"]\n';
 const STRICT = `${LOOSE}rules:\n  - id: repository.locked\n    type: forbidden-paths\n    scope: repository\n    paths: ["locked/**"]\n`;

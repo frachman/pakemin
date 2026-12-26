@@ -78,7 +78,7 @@ Validate your project structure and links:
 pakemin validate --adapters
 ```
 
-A passing validation confirms required starter files are present and your internal Markdown links resolve.
+A passing validation confirms required starter files are present and your internal Markdown links resolve. The output also says that no `.ai/pakemin.yaml` was found. You add that file in step 7.
 
 At this point you will also see a warning that `.ai/context/project.md` still contains only the starter template. It does not fail validation, and step 5 resolves it.
 
@@ -147,7 +147,7 @@ rules:
         include: ["test/**"]
 ```
 
-Commit the governance file first, because `check` reads rules from the baseline commit. Then create a source change without its required test change and commit that too:
+Run `pakemin validate` to check the file. Then commit it before you change anything else, because `check` reads rules from the baseline commit. Then create a source change without its required test change and commit that too:
 
 ```text
 git add .ai/pakemin.yaml
@@ -179,6 +179,6 @@ pakemin check --baseline=HEAD --working-tree
 git reset --soft HEAD^
 ```
 
-The last command keeps your edits. `--baseline=HEAD` is needed here because the trial commit holds the rules. It does not cover earlier commits on your branch; for those, run `git fetch origin`, then `pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree`. Replace `main` with the branch you will merge into. If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`; use a local `main` only in a repository without a remote. Stage a new manifest or include with `git add` first, and name every changed governance file in the commit command.
+The last command keeps your edits. `--baseline=HEAD` is needed here because the trial commit holds the rules. It does not cover earlier commits on your branch; for those, run `git fetch origin`, then `pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree`. Replace `main` with the branch you will merge into. If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`; use a local `main` only in a repository without a remote. In a fork, use the remote of the original repository, such as `upstream`, instead of `origin`. Stage a new manifest or include with `git add` first, and name every changed governance file in the commit command.
 
 If you used `check` before v0.3.0, see [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0).

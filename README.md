@@ -47,7 +47,7 @@ pakemin adapters generate
 pakemin validate --adapters
 ```
 
-`validate` checks local structure and links. It does not check governance rules or establish that the project context is complete. For a guided walkthrough, see the [First-Time User Tutorial](docs/getting-started/tutorial.md).
+`validate` checks local structure and links. If `.ai/pakemin.yaml` exists, it also checks that the manifest and its included files are valid. It does not check your changes against those rules or establish that the project context is complete. For a guided walkthrough, see the [First-Time User Tutorial](docs/getting-started/tutorial.md).
 
 ### 2. Add governance rules and check Git changes
 
@@ -93,7 +93,7 @@ git fetch origin
 pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree
 ```
 
-If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`. Use a local `main` only in a repository without a remote, because one that is behind can hide a violation.
+If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`. Use a local `main` only in a repository without a remote, because one that is behind can hide a violation. In a fork, use the remote of the original repository, such as `upstream`, instead of `origin`.
 
 `check` reads its rules from the baseline commit: `.ai/pakemin.yaml` and any includes it declares, not `.ai/rules/*.md`. A rule change therefore applies to later changes, not to the change that makes it, so commit your rules before checking against them. The [tutorial](docs/getting-started/tutorial.md#try-new-rules-locally) shows how to try new rules locally.
 

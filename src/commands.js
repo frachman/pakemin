@@ -64,6 +64,10 @@ export function validateCommand(args, io) {
     requireAdapters: isFlagSet(options, "adapters")
   });
 
+  for (const note of result.notes) {
+    write(io.stdout, `${note}\n`);
+  }
+
   for (const warning of result.warnings) {
     write(io.stdout, `warning: ${warning}\n`);
   }

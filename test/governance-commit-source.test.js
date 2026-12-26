@@ -7,6 +7,9 @@ import test from "node:test";
 
 import { commitTree, diskTree, loadGovernanceFrom } from "../src/governance/index.js";
 
+// Variables such as GIT_DIR, set when tests run from a Git hook, would point Git at another repository.
+for (const name of Object.keys(process.env)) if (name.toUpperCase().startsWith("GIT_")) delete process.env[name];
+
 const ROOT = 'formatVersion: "0"\nscopes:\n  - id: repository\n    paths: ["**"]\n';
 const RULE = (id) => `rules:\n  - id: ${id}\n    type: forbidden-paths\n    scope: repository\n    paths: ["locked/**"]\n`;
 

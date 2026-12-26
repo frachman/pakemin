@@ -55,7 +55,28 @@ If `--preset`, `--preset=`, or a blank `--preset` value is provided, Pakemin pri
 pakemin validate [path] [--links-only] [--adapters]
 ```
 
-Checks for `.ai/README.md`, required category navigation files, required starter documents, core headings, broken relative Markdown links, and Pakemin ADR filename conventions.
+Checks for `.ai/README.md`, required category navigation files, required starter documents, core headings, broken relative Markdown links, and Pakemin ADR filename conventions. If `.ai/pakemin.yaml` exists, `validate` also checks it and its includes.
+
+**Manifest.** `validate` uses the same code and error codes as `check`, but exits `1` where `check` exits `3` or `4`. The output starts with one of these lines:
+
+| Line | Meaning |
+| --- | --- |
+| `Checked .ai/pakemin.yaml` | The manifest and its includes were checked. Any problems follow as `error:` lines. |
+| ``No .ai/pakemin.yaml found; rules for `pakemin check` were not checked`` | The project has no `.ai/pakemin.yaml` file. A file named `pakemin.yml`, for example, does not count as the manifest, and validation still passes. |
+
+`validate` reads the files on disk, and `check` reads commits. A valid result can therefore still be followed by an error in `check`:
+
+- `validate` does not notice that a manifest or include was never added to Git, or that the committed version differs from the one on disk.
+- On macOS and Windows, an include named `Rules.yaml` can find `rules.yaml` on disk, but not in a commit.
+
+To test the committed manifest, run `pakemin check --baseline=HEAD --target=HEAD`.
+
+**Manifests in subfolders.** If the validated folder contains `.ai/pakemin.yaml` and is inside a Git repository, `validate` also prints a warning when:
+
+- a subfolder has its own manifest, because a check of the validated folder does not read it;
+- a pattern in a subfolder's manifest matches no file from the Git root, but matches when the path of the subfolder is added. For example, `src/**` in `packages/app/.ai/pakemin.yaml` should probably be `packages/app/src/**`.
+
+These warnings cannot be turned off and do not affect the exit code. Ignored files and submodules are skipped. `validate` does not report errors in a subfolder's manifest, and it does not warn about patterns in a manifest at the Git root.
 
 Prints a warning when `.ai/context/project.md` still contains only the starter template that `pakemin init` creates, with or without a preset. Filling in only `Status:`, `Owner:`, or `Updated:` does not clear the warning; changing the body does. The warning does not affect the exit code, and Pakemin does not judge the quality or completeness of the content. Other starter documents are not checked for this.
 
@@ -65,7 +86,7 @@ When a target project contains `docs/adr`, ADR files must use the public Pakemin
 0001-kebab-case.md
 ```
 
-Use `--links-only` when validating documentation that is not itself a Pakemin-compatible project. It skips the portable-core checks, including the starter template warning.
+Use `--links-only` when validating documentation that is not itself a Pakemin-compatible project. It skips the portable-core checks, including the manifest and the starter template warning.
 
 Use `--adapters` to require the primary default adapter and verify that it points to `.ai/README.md`. Existing optional compatibility adapters are also checked when present.
 
@@ -86,7 +107,7 @@ Supplying both target forms, or neither, is a runtime `invalid-comparison` error
 
 **Where rules come from.** `check` reads `.ai/pakemin.yaml` and its includes from the baseline commit, for both target forms. A rule change therefore applies to changes that start from a baseline containing it, not to the change that makes it. The target's governance is validated, and an invalid or missing manifest there exits `3`. See the [tutorial](../getting-started/tutorial.md) for trying new rules locally.
 
-**Which baseline is accepted.** The baseline must be an ancestor of the target, or of `HEAD` with `--working-tree`. Otherwise `check` exits `4`. Pakemin does not calculate a merge base. For a local check of a branch, pass the output of `git merge-base <base> <target>`, for example `git fetch origin`, then `pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree`. If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`. Use a local `main` only in a repository without a remote: one that is behind can make a violation pass. `--baseline=HEAD --working-tree` covers only uncommitted changes: a violation that is already committed passes. For CI, follow the [CI guide](../getting-started/ci.md) instead.
+**Which baseline is accepted.** The baseline must be an ancestor of the target, or of `HEAD` with `--working-tree`. Otherwise `check` exits `4`. Pakemin does not calculate a merge base. For a local check of a branch, pass the output of `git merge-base <base> <target>`, for example `git fetch origin`, then `pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree`. If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`. Use a local `main` only in a repository without a remote: one that is behind can make a violation pass. In a fork, use the remote of the original repository, such as `upstream`, instead of `origin`. `--baseline=HEAD --working-tree` covers only uncommitted changes: a violation that is already committed passes. For CI, follow the [CI guide](../getting-started/ci.md) instead.
 
 **First manifest.** When only the target has a manifest, `check` exits `3` with `manifest-not-in-baseline` and also reports errors in the new manifest. A maintainer reviews and merges it first.
 

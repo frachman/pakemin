@@ -7,6 +7,9 @@ import test from "node:test";
 
 import { loadGovernance, resolveGovernancePaths } from "../src/governance/index.js";
 
+// Variables such as GIT_DIR, set when tests run from a Git hook, would point Git at another repository.
+for (const name of Object.keys(process.env)) if (name.toUpperCase().startsWith("GIT_")) delete process.env[name];
+
 const RESOLUTION_TIME_SCHEMA_CODES = ["ambiguous-scope-match", "exception-outside-scope"];
 
 const ACCEPTANCE_COVERAGE = {

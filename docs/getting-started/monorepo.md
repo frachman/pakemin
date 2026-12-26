@@ -65,7 +65,7 @@ Commit the manifest, then check that it is valid. Exit `0` means it can be used,
 pakemin check --baseline=HEAD --target=HEAD
 ```
 
-`pakemin validate` does not read this file.
+In a project created with `pakemin init`, `pakemin validate` checks the manifest before you commit it. See the [CLI reference](../reference/cli.md) for what it reads.
 
 ## Check a Change
 
@@ -80,6 +80,14 @@ pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree
 This covers the commits on your branch and your uncommitted changes. Replace `main` with the branch you will merge into. If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`.
 
 Use `git merge-base main HEAD` only in a repository without a remote. A local `main` that is behind the remote, or that you commit to directly, can hide a violation.
+
+In a fork, `origin` is your copy and can be behind. Use the remote of the original repository, such as `upstream`:
+
+<!-- test: check-fork -->
+```text
+git fetch upstream
+pakemin check --baseline=$(git merge-base upstream/main HEAD) --working-tree
+```
 
 A shorter form is enough only if you have not committed anything on the branch yet:
 
@@ -159,7 +167,7 @@ These changes exit `0`:
 - A new package inside an allowed folder, such as `packages/app/plugins/api` or `docs/api`, does not need to be registered.
 - A new submodule inside a package, such as `packages/app/lib`, passes if `.gitmodules` does not change. The check does not see the files in it.
 - A root file that the manifest lists but that does not exist yet, such as `AGENTS.md`, can be added as a submodule if `.gitmodules` does not change.
-- A manifest inside a package is not read when you check from the root. The report does not mention it.
+- A manifest inside a package is not read when you check from the root. The report does not mention it. `pakemin validate` prints a warning.
 - Patterns start at the Git root. `src/**` does not match `packages/app/src/index.js`.
 
 A pass does not prove that the tests cover the change. See the [limits of `check`](../reference/cli.md#limits) for the rest.
