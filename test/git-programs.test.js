@@ -20,7 +20,7 @@ test("a folder that looks like a bare repository is not used as the repository",
   // Shows that the example works: Git itself does use the folder and runs its programs.
   touch(folder);
   git(folder, "-c", "safe.bareRepository=all", "diff", "--name-status", "HEAD", "--");
-  assert.deepEqual(ran(), ["filter", "hook", "monitor"]);
+  assert.deepEqual(ran().filter(isKnownEverywhere), ["filter", "hook", "monitor"]);
 
   touch(folder);
   const inside = pakemin(folder, ...WORKING_TREE);
@@ -55,7 +55,7 @@ test("file system monitors and hooks of a repository do not run, and filters do"
   assert.deepEqual(ran(), ["filter"]);
   touch(root);
   git(root, "diff", "--name-status", "HEAD");
-  assert.deepEqual(ran(), ["filter", "hook", "monitor"], "without Pakemin, Git runs all of them");
+  assert.deepEqual(ran().filter(isKnownEverywhere), ["filter", "hook", "monitor"], "without Pakemin, Git runs all of them");
 });
 
 test("the file system monitor of a submodule does not run", (t) => {
@@ -114,6 +114,9 @@ function disguised(t) {
   return { root, folder, ran };
 }
 
+// The hook from the configuration only runs in Git 2.54 and later, so the examples that show Git running programs leave it out.
+function isKnownEverywhere(name) { return name !== "configured"; }
+
 // Gives a file a new time without a new content. Git then updates its index and runs the hook for that.
 function touch(root) {
   const time = new Date(Date.now() - Math.floor(Math.random() * 1e9));
@@ -127,6 +130,9 @@ function programs(t, root) {
   repository(root);
   git(root, "config", "core.fsmonitor", `${mark("monitor")}; false`);
   git(root, "config", "filter.example.clean", `${mark("filter")}; cat`);
+  // Git 2.54 and later also runs hooks that the configuration names. Older versions ignore these settings.
+  git(root, "config", "hook.example.event", "post-index-change");
+  git(root, "config", "hook.example.command", mark("configured"));
   const hook = path.join(root, ".git/hooks/post-index-change");
   fs.mkdirSync(path.dirname(hook), { recursive: true });
   fs.writeFileSync(hook, `#!/bin/sh\n${mark("hook")}\n`, { mode: 0o755 });
