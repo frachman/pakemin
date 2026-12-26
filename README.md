@@ -86,6 +86,15 @@ pakemin check --baseline=HEAD --working-tree
 
 The report shows `"outcome": "fail"` and the command exits `1`. Change a file under `test/` as well, run `git add test`, and repeat the check: the outcome is `pass` and the exit code is `0`.
 
+`--baseline=HEAD` covers only changes that you have not committed. If you work on a branch and may have committed already, check the whole branch. Replace `main` with the branch you will merge into:
+
+```text
+git fetch origin
+pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree
+```
+
+If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`. Use a local `main` only in a repository without a remote, because one that is behind can hide a violation.
+
 `check` reads its rules from the baseline commit: `.ai/pakemin.yaml` and any includes it declares, not `.ai/rules/*.md`. A rule change therefore applies to later changes, not to the change that makes it, so commit your rules before checking against them. The [tutorial](docs/getting-started/tutorial.md#try-new-rules-locally) shows how to try new rules locally.
 
 Stage new files with `git add` before checking the working tree. Untracked files are not evaluated; the report lists them under `notices`. An untracked manifest or include stops the check with exit `3`.
@@ -141,7 +150,7 @@ The manifest must already exist in the base branch. The first pull request that 
 
 The baseline is the first parent of the pull request merge commit, so the check uses the current base branch rules and a pull request cannot loosen a rule to pass its own check. Rule changes still affect later pull requests, and a pull request can also change this workflow. Require human review for both, and require branches to be up to date before merging, because a result can become outdated when the base branch changes.
 
-By default, exit `2` (`requires-review`) fails the job. See [Run Pakemin in CI](docs/getting-started/ci.md) for exit codes, code owner setup, and an option to report exit `2` as a warning.
+By default, exit `2` (`requires-review`) fails the job. See [Run Pakemin in CI](docs/getting-started/ci.md) for exit codes, code owner setup, and an option to report exit `2` as a warning. For a repository with several packages, see [Use Pakemin in a Monorepo](docs/getting-started/monorepo.md).
 
 ## What Pakemin Creates
 
@@ -202,6 +211,7 @@ Pakemin is not an LLM wrapper, chat application, prompt marketplace, hosted memo
 - [Getting started](docs/getting-started/README.md)
 - [First-Time User Tutorial](docs/getting-started/tutorial.md)
 - [Run Pakemin in CI](docs/getting-started/ci.md)
+- [Use Pakemin in a Monorepo](docs/getting-started/monorepo.md)
 - [Architecture](docs/architecture/README.md)
 - [Reference](docs/reference/README.md)
 - [CLI reference](docs/reference/cli.md)

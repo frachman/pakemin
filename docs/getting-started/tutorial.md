@@ -179,6 +179,6 @@ pakemin check --baseline=HEAD --working-tree
 git reset --soft HEAD^
 ```
 
-The last command keeps your edits. Stage a new manifest or include with `git add` first, and name every changed governance file in the commit command.
+The last command keeps your edits. `--baseline=HEAD` is needed here because the trial commit holds the rules. It does not cover earlier commits on your branch; for those, run `git fetch origin`, then `pakemin check --baseline=$(git merge-base origin/main HEAD) --working-tree`. Replace `main` with the branch you will merge into. If `origin/main` does not exist, `check` exits `4` with `--baseline requires a value`; use a local `main` only in a repository without a remote. Stage a new manifest or include with `git add` first, and name every changed governance file in the commit command.
 
 If you used `check` before v0.3.0, see [Moving from Contract v0](../architecture/verification-contract-v1.md#moving-from-contract-v0).
