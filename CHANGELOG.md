@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 `pakemin validate` now checks the rules that `pakemin check` uses. A project whose manifest is already broken can start to fail validation; read the upgrade notes.
 
+### Security
+
+- Pakemin no longer runs programs named by repository content during validation, and escapes repository supplied messages in output.
+
 ### Added
 
 - `pakemin validate` warns when a subfolder contains a manifest that a check of the validated folder does not read, when a manifest in a subfolder is invalid, and when a pattern in it omits the subfolder path. The warnings about invalid manifests and patterns also appear if the validated folder has no manifest. These warnings do not affect the exit code.

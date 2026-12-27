@@ -221,6 +221,12 @@ Pakemin is not an LLM wrapper, chat application, prompt marketplace, hosted memo
 - [Architecture decision records](docs/adr/README.md)
 - [Examples](examples/README.md)
 
+## What’s new (Unreleased)
+
+- `pakemin validate` checks manifests and included files, and warns about manifest issues in monorepos.
+- Validation no longer runs programs named by repository content, and escapes repository supplied messages in output.
+- The [monorepo guide](docs/getting-started/monorepo.md) explains manifest setup and validation across packages.
+
 ## Current Status
 
 Current stable: `v0.3.1`.
