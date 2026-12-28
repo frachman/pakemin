@@ -8,6 +8,8 @@
   <p>
     <a href="https://www.npmjs.com/package/pakemin"><img src="https://img.shields.io/npm/v/pakemin.svg" alt="npm version"></a>
     <a href="https://www.npmjs.com/package/pakemin"><img src="https://img.shields.io/npm/dm/pakemin.svg" alt="npm downloads"></a>
+    <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-%3E%3D18-brightgreen" alt="Node.js 18 or newer"></a>
+    <a href="https://github.com/frachman/pakemin/actions/workflows/ci.yml"><img src="https://img.shields.io/badge/platforms-Linux%20%7C%20macOS-blue" alt="Linux and macOS"></a>
     <a href="https://github.com/frachman/pakemin/actions/workflows/ci.yml"><img src="https://github.com/frachman/pakemin/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-yellow.svg" alt="License: MIT"></a>
   </p>
