@@ -48,7 +48,11 @@ function failure(code, message) { return { ok: false, errors: [runtimeError(code
 function topLevel(directory) {
   const result = git(directory, ["rev-parse", "--show-toplevel"]);
   if (result.unavailable) return { unavailable: true };
-  return { path: result.ok ? result.stdout.replace(/\r?\n$/, "") : "" };
+  const found = result.ok ? result.stdout.replace(/\r?\n$/, "") : "";
+  // Git also accepts a folder that only looks like a bare repository, and such a folder can be part of a commit, with its own
+  // configuration. A real work tree has a .git entry, which Git never commits. GIT_DIR names a repository without searching.
+  const accepted = process.env.GIT_DIR || fs.existsSync(path.join(found, ".git"));
+  return { path: accepted ? found : "" };
 }
 
 // Symlinks above the Git root are followed one step at a time. Resolving a whole chain at once would also follow a symlink

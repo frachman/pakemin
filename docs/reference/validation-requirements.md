@@ -15,6 +15,7 @@ Documentation changes should validate that:
 - ADR filenames use the public Pakemin convention `0001-kebab-case.md`;
 - Pakemin starter documents exist when validating a portable core;
 - required core headings are present in starter documents;
+- `.ai/pakemin.yaml` and its includes are valid when the manifest exists;
 - documents remain inside the current milestone scope.
 
 Relative Markdown link validation resolves the path portion of a link. Query strings and fragments, such as `?tab=readme` or `#section`, are ignored when checking whether the target file exists.

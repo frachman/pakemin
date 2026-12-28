@@ -8,6 +8,9 @@ import { loadGovernance } from "../src/governance/index.js";
 import { classifyInputs } from "../src/verification/changes.js";
 import { verifyRepository } from "../src/verification/index.js";
 
+// Variables such as GIT_DIR, set when tests run from a Git hook, would point Git at another repository.
+for (const name of Object.keys(process.env)) if (name.toUpperCase().startsWith("GIT_")) delete process.env[name];
+
 const COMPARISON = { source: "git", baseline: "a1", target: "b2", reproducible: true };
 
 const BASE = 'formatVersion: "0"\nscopes:\n  - id: repository\n    paths: ["**"]\n';

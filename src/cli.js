@@ -85,7 +85,7 @@ Usage:
 
 Commands:
   init                 Create a minimal .ai portable core.
-  validate             Validate local Pakemin structure and Markdown links.
+  validate             Validate local Pakemin structure, rules, and Markdown links.
   check                Check Git changes against the rules in the baseline commit.
   adapters list        List primary and optional compatibility adapters.
   adapters generate    Generate the default adapter profile or selected adapters.

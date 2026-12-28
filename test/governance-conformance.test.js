@@ -7,6 +7,9 @@ import test from "node:test";
 
 import { commitTree, loadGovernance, loadGovernanceFrom } from "../src/governance/index.js";
 
+// Variables such as GIT_DIR, set when tests run from a Git hook, would point Git at another repository.
+for (const name of Object.keys(process.env)) if (name.toUpperCase().startsWith("GIT_")) delete process.env[name];
+
 const LOAD_TIME_SCHEMA_CODES = [
   "missing-manifest", "invalid-yaml", "multiple-yaml-documents", "invalid-document-shape", "unsupported-format-version", "unknown-top-level-key", "duplicate-mapping-key", "unsupported-yaml-feature", "invalid-include-path", "invalid-governance-root", "manifest-outside-ai", "manifest-not-file", "include-outside-ai", "include-not-file", "include-cycle", "duplicate-include", "missing-include", "invalid-id", "duplicate-scope-id", "duplicate-rule-id", "duplicate-exception-id", "missing-repository-scope", "invalid-repository-scope", "invalid-scope-shape", "unknown-parent-scope", "scope-cycle", "invalid-path-pattern", "unknown-rule-type", "unknown-rule-scope", "invalid-rule-shape", "unknown-exception-rule", "unknown-exception-scope", "invalid-exception-scope", "unsupported-exception-target", "invalid-exception-path", "invalid-exception-shape"
 ];

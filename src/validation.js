@@ -4,6 +4,7 @@ import path from "node:path";
 import { ADAPTERS, CORE_CATEGORIES } from "./catalog.js";
 import { defaultAdapters } from "./adapters.js";
 import { exists, listMarkdownFiles, relative } from "./fs-utils.js";
+import { validateManifest } from "./manifest-validation.js";
 import { isExternalLink, markdownLinks } from "./markdown.js";
 import { STARTER_DOCUMENTS } from "./starter-documents.js";
 
@@ -14,6 +15,7 @@ export function validateProject(root, options = {}) {
   const requireAdapters = options.requireAdapters === true;
   const errors = [];
   const warnings = [];
+  const notes = [];
   const coreReadme = path.join(root, ".ai/README.md");
 
   if (requireCore) {
@@ -50,6 +52,11 @@ export function validateProject(root, options = {}) {
     if (exists(coreReadme)) {
       requireHeadings(root, coreReadme, ["# Portable Core", "## Categories"], errors);
     }
+
+    const manifest = validateManifest(root);
+    errors.push(...manifest.errors);
+    warnings.push(...manifest.warnings);
+    notes.push(manifest.note);
   }
 
   if (requireAdapters) {
@@ -64,7 +71,7 @@ export function validateProject(root, options = {}) {
         continue;
       }
 
-      const text = fs.readFileSync(adapterFile, "utf8");
+      const text = readText(adapterFile);
       if (!text.includes(".ai/README.md")) {
         errors.push(`${adapter.file} does not point to .ai/README.md`);
       }
@@ -73,7 +80,7 @@ export function validateProject(root, options = {}) {
 
   const markdownFiles = listMarkdownFiles(root);
   for (const file of markdownFiles) {
-    const links = markdownLinks(fs.readFileSync(file, "utf8"));
+    const links = markdownLinks(readText(file));
     for (const href of links) {
       const target = href.split(/[?#]/, 1)[0];
       if (!target || isExternalLink(target)) {
@@ -93,11 +100,17 @@ export function validateProject(root, options = {}) {
 
   validateAdrFilenames(root, errors);
 
-  return { errors, warnings };
+  return { errors, warnings, notes };
+}
+
+// A symlink can lead to a device such as /dev/zero, which never ends.
+function readText(file) {
+  if (!fs.statSync(file).isFile()) throw new Error(`cannot read ${file}: not a regular file`);
+  return fs.readFileSync(file, "utf8");
 }
 
 function isUneditedStarter(file, template) {
-  return starterBody(fs.readFileSync(file, "utf8")) === starterBody(template);
+  return starterBody(readText(file)) === starterBody(template);
 }
 
 // Metadata values, blank lines, and line endings do not add project context.
@@ -111,7 +124,7 @@ function starterBody(text) {
 }
 
 function requireHeadings(root, file, headings, errors) {
-  const text = fs.readFileSync(file, "utf8");
+  const text = readText(file);
   for (const heading of headings) {
     if (!text.includes(heading)) {
       errors.push(`${relative(root, file)} is missing heading ${heading}`);

@@ -17,12 +17,14 @@ const CI_GUIDE = document("docs/getting-started/ci.md");
 
 // Commands come from Markdown and run on the reader's machine, so only read-only checks are accepted.
 const MERGE_BASE = "$(git merge-base origin/main HEAD)";
-const REVISION = String.raw`(?:HEAD(?:\^1)?|\$\(git merge-base origin/main HEAD\))`;
+const REVISION = String.raw`(?:HEAD(?:\^1)?|\$\(git merge-base (?:origin|upstream)/main HEAD\))`;
 const CHECK_COMMAND = new RegExp(`^pakemin check(?: --(?:baseline|target)=${REVISION}| --working-tree)+$`);
 
 const MANIFEST = block("manifest");
 const [FETCH, ...LOCAL_COMMAND] = block("check").split("\n");
 const LOCAL_CHECK = commandArguments(LOCAL_COMMAND.join("\n"));
+const [FORK_FETCH, ...FORK_COMMAND] = block("check-fork").split("\n");
+const FORK_CHECK = commandArguments(FORK_COMMAND.join("\n"));
 const UNCOMMITTED_CHECK = commandArguments(block("check-uncommitted"));
 const [CI_STEP, CI_WARNING_STEP] = ciSteps();
 const CI_CHECK = commandArguments(CI_STEP.at(-1));
@@ -118,14 +120,10 @@ test("the main command finds a violation when the local main is behind", (t) => 
   assert.equal(FETCH, "git fetch origin");
   const root = repository(t, MANIFEST);
   const remote = path.join(temporary(t), "remote.git");
-  const colleague = path.join(temporary(t), "colleague");
   git(root, "init", "-q", "--bare", remote);
   git(root, "remote", "add", "origin", remote);
   git(root, "push", "-q", "origin", "main");
-  git(root, "clone", "-q", "--branch", "main", remote, colleague);
-  edit(colleague, APP, APP_TEST);
-  commit(colleague);
-  git(colleague, "push", "-q", "origin", "main");
+  mergeByColleague(t, remote);
 
   git(root, ...FETCH.split(" ").slice(1));
   git(root, "checkout", "-q", "-B", "change", "origin/main");
@@ -133,6 +131,26 @@ test("the main command finds a violation when the local main is behind", (t) => 
   commit(root);
   assert.equal(outcome(root, LOCAL_MAIN_CHECK(root)).exit, 0);
   assert.equal(outcome(root, LOCAL_CHECK).exit, 1);
+});
+
+test("the command for a fork finds a violation when the fork is behind", (t) => {
+  assert.equal(FORK_FETCH, "git fetch upstream");
+  const root = repository(t, MANIFEST);
+  const [fork, original] = ["fork.git", "original.git"].map((name) => path.join(temporary(t), name));
+  for (const [name, remote] of [["origin", fork], ["upstream", original]]) {
+    git(root, "init", "-q", "--bare", remote);
+    git(root, "remote", "add", name, remote);
+    git(root, "push", "-q", name, "main");
+  }
+  mergeByColleague(t, original);
+
+  git(root, ...FETCH.split(" ").slice(1));
+  git(root, ...FORK_FETCH.split(" ").slice(1));
+  git(root, "checkout", "-q", "-B", "change", "upstream/main");
+  edit(root, APP);
+  commit(root);
+  assert.equal(outcome(root, LOCAL_CHECK).exit, 0);
+  assert.equal(outcome(root, FORK_CHECK).exit, 1);
 });
 
 test("the main command finds a violation committed directly to main", (t) => {
@@ -241,7 +259,7 @@ const PASSING = {
   "A root file that the manifest lists but that does not exist yet, such as `AGENTS.md`, can be added as a submodule if `.gitmodules` does not change.": [
     { change: (root) => nestedRepository(root, "AGENTS.md") }
   ],
-  "A manifest inside a package is not read when you check from the root. The report does not mention it.": [
+  "A manifest inside a package is not read when you check from the root. The report does not mention it. `pakemin validate` prints a warning.": [
     { change: (root) => edit(root, APP, APP_TEST), files: STRICT_PACKAGE }
   ],
   "Patterns start at the Git root. `src/**` does not match `packages/app/src/index.js`.": [
@@ -301,7 +319,7 @@ function hasCaseSensitiveFiles(t) {
 
 // The merge base is calculated here instead of running the documented command in a shell.
 function run(root, args) {
-  const resolved = args.map((argument) => argument.replace(MERGE_BASE, () => mergeBase(root, "origin/main")));
+  const resolved = args.map((argument) => argument.replace(/\$\(git merge-base (\S+) HEAD\)/, (_, branch) => mergeBase(root, branch)));
   return spawnSync(process.execPath, [BIN, "check", ...resolved], { cwd: root, encoding: "utf8", env: cleanEnvironment() });
 }
 
@@ -363,7 +381,12 @@ function ciSteps() {
     "exit 0",
     'exit "$code"'
   ]);
-  const { check: job, ...otherJobs } = parse(workflow(CI_GUIDE)).jobs;
+  const { name, on, permissions, jobs, ...other } = parse(workflow(CI_GUIDE));
+  assert.equal(name, "Pakemin");
+  assert.deepEqual(on, { pull_request: { types: ["opened", "synchronize", "reopened", "edited"] } });
+  assert.deepEqual(permissions, { contents: "read" });
+  assert.deepEqual(other, {});
+  const { check: job, ...otherJobs } = jobs;
   assert.deepEqual(otherJobs, {});
   assert.deepEqual(Object.keys(job).sort(), ["name", "runs-on", "steps", "timeout-minutes"]);
   const variants = [...CI_GUIDE.matchAll(/^```yaml\n( +- name: [\s\S]*?)^```$/gm)];
@@ -391,6 +414,15 @@ function without(manifest, ...ids) {
   const rules = edited.rules.filter((rule) => !ids.includes(rule.id));
   assert.equal(rules.length, edited.rules.length - ids.length, `the manifest has the rules ${ids.join(", ")}`);
   return stringify({ ...edited, rules });
+}
+
+// Adds a change with tests to main in the remote repository, so a local or forked main is behind.
+function mergeByColleague(t, remote) {
+  const colleague = path.join(temporary(t), "colleague");
+  git(path.dirname(colleague), "clone", "-q", "--branch", "main", remote, colleague);
+  edit(colleague, APP, APP_TEST);
+  commit(colleague);
+  git(colleague, "push", "-q", "origin", "main");
 }
 
 function edit(root, ...files) { for (const file of files) fs.appendFileSync(path.join(root, file), "changed\n"); }
