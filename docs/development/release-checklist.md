@@ -10,6 +10,7 @@ This repeatable procedure keeps the published npm version, the git tag, and the 
 
 1. Do all release-bound work on a dedicated version branch (e.g. `v0.1.2`), never directly on `master`.
 2. Before merging to `master`: bump the `package.json` version, finalize the CHANGELOG entry for that version (leave the date blank until the final step below), and run the full check suite.
+   Before tagging, the informational macOS jobs on the release commit must be green. A job cancelled because the macOS runner was not acquired is not evidence of passing. If macOS is unavailable, record that as a limitation in the release notes and CHANGELOG entry.
 3. Merge the version branch into `master` only after maintainer approval.
 4. On `master`, at the exact merge commit: fill in today's date on the CHANGELOG's version heading (replacing "Unreleased"), commit that single change directly as the release commit, then create the git tag on that exact commit: `git tag v<version>`.
 5. Push the tag: `git push origin v<version>`.
