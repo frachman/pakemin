@@ -1,0 +1,5 @@
+[extend]
+useDefault = true
+
+# No allowlists: a full-history scan found no leaks. Add narrow, reasoned
+# regex allowlists only for clearly non-secret placeholders if needed later.
