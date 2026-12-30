@@ -26,11 +26,43 @@ jobs:
           - "20"
           - "22"
           - "24"
-        include:
-          - os: macos-latest
-            node-version: "18"
-          - os: macos-latest
-            node-version: "24"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ${{ matrix.node-version }}
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run tests
+        run: npm test
+
+      - name: Validate documentation
+        run: npm run validate
+
+      - name: Validate reference repository
+        run: node ./bin/pakemin.js validate examples/saas-reference-repository --adapters
+
+      - name: Smoke test packed tarball
+        run: scripts/smoke-tarball.sh
+
+  test-macos:
+    name: Informational macOS test on Node.js ${{ matrix.node-version }} (${{ matrix.os }})
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - macos-latest
+        node-version:
+          - "18"
+          - "24"
 
     steps:
       - name: Checkout
