@@ -28,6 +28,8 @@ Record one row per criterion. Evidence is a command or a link, not prose.
 | REQ-01 | `npm test -- tenant-isolation` | 12 passed, 0 failed | PASS |
 | REQ-02 | `curl -fsS https://staging.example.com/health` | not run yet | OPEN (owner: a.person, due 2027-01-15) |
 
+REQ-02 shows an OPEN row; the command and result are examples, not evidence.
+
 Status is one of PASS, FAIL, or OPEN.
 
 ## Closing Rule
@@ -35,7 +37,8 @@ Status is one of PASS, FAIL, or OPEN.
 A requirement may be closed only when all of these hold:
 
 - No row is FAIL.
-- No row says deferred, TBD, or pending unless it names an owner and a date.
+- No row is OPEN unless it is moved to another task that names an owner and a date. A requirement with an OPEN row cannot be closed.
+- No row says deferred, TBD, or pending without an owner and a date. The list of markers is not exhaustive: postponed, later, skipped, or not run count too.
 - Every PASS row has evidence in the same row.
 
 ## Checking

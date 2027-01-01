@@ -60,7 +60,7 @@ A requirement document may number its acceptance criteria so reviewers can trace
 
 - Write each acceptance criterion as one line with an ID: `REQ-01`, `REQ-02`, and so on. An ID is unique within the document and is never reused.
 - Add an evidence table with the columns `ID | Evidence (command or link) | Result | Status`. Evidence is a command or a link, not prose. Status is PASS, FAIL, or OPEN.
-- Close the requirement only when no row is FAIL, no row says deferred, TBD, or pending unless it names an owner and a date, and every PASS row has evidence in the same row.
+- Close the requirement only when no row is FAIL, no row is OPEN unless it is moved to another task that names an owner and a date, no row says deferred, TBD, or pending without an owner and a date, and every PASS row has evidence in the same row. The list of markers is not exhaustive: postponed, later, skipped, or not run count too.
 
 Pakemin does not check this convention. `pakemin check` compares changed paths only (see [Verification Contract v1](../architecture/verification-contract-v1.md)), so it cannot read IDs, tables, or statuses. The convention is for authors and reviewers.
 

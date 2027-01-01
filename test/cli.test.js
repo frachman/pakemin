@@ -44,6 +44,7 @@ test("init writes a requirement template with REQ IDs and an evidence table", as
   assert.equal(exitCode, 0);
   assert.match(text, /REQ-01/);
   assert.ok(text.includes("| ID | Evidence (command or link) | Result | Status |"));
+  assert.match(text, /no row is OPEN unless it is moved to another task that names an owner and a date/);
 });
 
 test("help flag prints help without executing the command", async () => {

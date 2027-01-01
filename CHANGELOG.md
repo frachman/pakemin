@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- The requirement template in the reference example and in the `pakemin init` starter now shows a traceability convention: one `REQ-NN` ID per acceptance criterion, an evidence table (`ID | Evidence (command or link) | Result | Status`), and a closing rule. `pakemin init` writes the longer starter text to new projects. Pakemin does not check the convention, and no command or exit code changes. The [document conventions](docs/reference/document-conventions.md#requirement-traceability) describe it.
+- The requirement template in the reference example and in the `pakemin init` starter now shows a traceability convention: one `REQ-NN` ID per acceptance criterion, an evidence table (`ID | Evidence (command or link) | Result | Status`), and a closing rule that blocks FAIL rows, OPEN rows not moved to another task with an owner and a date, and unfinished markers without an owner and a date. `pakemin init` writes the longer starter text to new projects. Pakemin does not check the convention, and no command or exit code changes. The [document conventions](docs/reference/document-conventions.md#requirement-traceability) describe it.
 
 ## [0.4.0]
 
