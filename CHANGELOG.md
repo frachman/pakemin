@@ -5,6 +5,12 @@ All notable changes to Pakemin will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- The requirement template in the reference example and in the `pakemin init` starter now shows a traceability convention: one `REQ-NN` ID per acceptance criterion, an evidence table (`ID | Evidence (command or link) | Result | Status`), and a closing rule that blocks FAIL rows, OPEN rows not moved to another task with an owner and a date, and unfinished markers without an owner and a date. `pakemin init` writes the longer starter text to new projects. Pakemin does not check the convention, and no command or exit code changes. The [document conventions](docs/reference/document-conventions.md#requirement-traceability) describe it.
+
 ## [0.4.0]
 
 `pakemin validate` now checks the rules that `pakemin check` uses. A project whose manifest is already broken can start to fail validation; read the upgrade notes.

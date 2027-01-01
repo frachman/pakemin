@@ -227,6 +227,15 @@ Updated:
 
 ## Acceptance Criteria
 
+One line per criterion, each with a stable ID (REQ-01, REQ-02, ...). IDs are unique in this document and never reused.
+
+## Evidence
+
+| ID | Evidence (command or link) | Result | Status |
+| --- | --- | --- | --- |
+
+Evidence is a command or a link, not prose. Close only when no row is FAIL, no row is OPEN unless it is moved to another task that names an owner and a date, no row says deferred, TBD, or pending without an owner and a date, and every PASS row has evidence in the same row. The list of markers is not exhaustive: postponed, later, skipped, or not run count too. Pakemin does not check this; it is for authors and reviewers.
+
 ## Out of Scope
 `
   },

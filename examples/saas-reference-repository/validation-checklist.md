@@ -24,6 +24,7 @@ Use this checklist to review the sample SaaS reference repository without Pakemi
 - Task processes appear in workflows.
 - Specialized review guidance appears in skills.
 - Output formats appear in templates.
+- The requirement template numbers acceptance criteria (`REQ-01`, ...) and has an evidence table and closing rule. Pakemin does not check this; a reviewer does.
 - Project-specific refinements appear in overrides.
 
 ## Safety
