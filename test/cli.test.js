@@ -35,6 +35,17 @@ test("init creates the portable core", async () => {
   assert.match(io.stdout.text, /Initialized Pakemin portable core/);
 });
 
+test("init writes a requirement template with REQ IDs and an evidence table", async () => {
+  const root = tempProject();
+
+  const exitCode = await runCli(["init", root], memoryIo(root));
+
+  const text = fs.readFileSync(path.join(root, ".ai/templates/requirement.md"), "utf8");
+  assert.equal(exitCode, 0);
+  assert.match(text, /REQ-01/);
+  assert.ok(text.includes("| ID | Evidence (command or link) | Result | Status |"));
+});
+
 test("help flag prints help without executing the command", async () => {
   const root = tempProject();
   const io = memoryIo(root);

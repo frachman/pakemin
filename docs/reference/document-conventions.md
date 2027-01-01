@@ -64,7 +64,7 @@ A requirement document may number its acceptance criteria so reviewers can trace
 
 Pakemin does not check this convention. `pakemin check` compares changed paths only (see [Verification Contract v1](../architecture/verification-contract-v1.md)), so it cannot read IDs, tables, or statuses. The convention is for authors and reviewers.
 
-To require that a verification document changes whenever a requirement document changes, use a `changed-path-requires-changed-path` rule (see [governance schema v0](governance-schema-v0.md#changed-path-requires-changed-path-requires-changed-path)). It proves only that a file changed, not what the file says. See the [requirement template](../../examples/saas-reference-repository/.ai/templates/requirement.md) for an example.
+To require that a verification document changes whenever a requirement document changes, use a `changed-path-requires-changed-path` rule (see [governance schema v0](governance-schema-v0.md#changed-path-requires-changed-path)). It proves only that a file changed, not what the file says. See the [requirement template](../../examples/saas-reference-repository/.ai/templates/requirement.md) for an example.
 
 ## Minimum Shape
 
