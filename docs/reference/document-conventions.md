@@ -54,6 +54,18 @@ Role context describes responsibilities, permissions, and perspective for a cont
 
 Memory records active or temporary project state that should survive across sessions.
 
+## Requirement Traceability
+
+A requirement document may number its acceptance criteria so reviewers can trace each one to evidence:
+
+- Write each acceptance criterion as one line with an ID: `REQ-01`, `REQ-02`, and so on. An ID is unique within the document and is never reused.
+- Add an evidence table with the columns `ID | Evidence (command or link) | Result | Status`. Evidence is a command or a link, not prose. Status is PASS, FAIL, or OPEN.
+- Close the requirement only when no row is FAIL, no row says deferred, TBD, or pending unless it names an owner and a date, and every PASS row has evidence in the same row.
+
+Pakemin does not check this convention. `pakemin check` compares changed paths only (see [Verification Contract v1](../architecture/verification-contract-v1.md)), so it cannot read IDs, tables, or statuses. The convention is for authors and reviewers.
+
+To require that a verification document changes whenever a requirement document changes, use a `changed-path-requires-changed-path` rule (see [governance schema v0](governance-schema-v0.md#changed-path-requires-changed-path-requires-changed-path)). It proves only that a file changed, not what the file says. See the [requirement template](../../examples/saas-reference-repository/.ai/templates/requirement.md) for an example.
+
 ## Minimum Shape
 
 Use this shape for new portable-core documents unless a more specific template exists:
